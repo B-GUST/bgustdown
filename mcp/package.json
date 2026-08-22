@@ -1,0 +1,45 @@
+{
+  "name": "bgustdown-mcp",
+  "version": "0.2.1",
+  "description": "MCP server for bgustdown — high-performance document-to-markdown & NLP dataset engine (BGUST ecosystem).",
+  "main": "src/index.js",
+  "bin": {
+    "bgustdown-mcp": "src/index.js"
+  },
+  "files": [
+    "src/index.js",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "bgustdown": "^0.2.1"
+  },
+  "peerDependencies": {
+    "bgustreadimg": ">=0.2.0"
+  },
+  "peerDependenciesMeta": {
+    "bgustreadimg": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "bgustdown",
+    "bgust",
+    "markdown",
+    "converter",
+    "nlp"
+  ],
+  "license": "SEE LICENSE IN ../LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/B-GUST/bgustdown.git"
+  }
+}
