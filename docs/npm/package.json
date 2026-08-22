@@ -1,6 +1,6 @@
 {
   "name": "bgustdown",
-  "version": "0.1.4",
+  "version": "0.2.1",
   "description": "High-performance document-to-markdown converter in Rust with NAPI-RS bindings.",
   "main": "index.js",
   "bin": {
@@ -28,10 +28,10 @@
   "engines": {
     "node": ">= 10"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "optionalDependencies": {
-    "bgustdown-win32-x64-msvc": "0.1.4",
-    "bgustdown-darwin-x64": "0.1.4",
-    "bgustdown-linux-x64-gnu": "0.1.4"
+    "bgustdown-win32-x64-msvc": "0.2.1",
+    "bgustdown-darwin-x64": "0.2.1",
+    "bgustdown-linux-x64-gnu": "0.2.1"
   }
 }

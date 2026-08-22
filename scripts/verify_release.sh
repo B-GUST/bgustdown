@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# bgustdown Release Verification Gate
+# Builds the native binary, runs smoke tests, and ensures no internal files
+# leak into the npm / cargo distribution packages. Run BEFORE git push and
+# before `npm publish` / `cargo publish`.
+# ==============================================================================
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT_DIR"
+
+VERSION="$(node -p "require('./package.json').version")"
+echo "==> bgustdown release verification v${VERSION}"
+echo
+
+FAIL=0
+
+echo "==> [1/6] cargo check"
+if ! cargo check --quiet; then FAIL=1; echo "    FAILED"; else echo "    OK"; fi
+
+echo "==> [2/6] napi build (release)"
+if ! npm run build; then FAIL=1; echo "    FAILED"; else echo "    OK"; fi
+
+echo "==> [3/6] node smoke test"
+if ! node scripts/smoke.mjs; then FAIL=1; echo "    FAILED"; else echo "    OK"; fi
+
+echo "==> [4/6] npm pack (forbidden internal files scan)"
+TMP_DIR="$(mktemp -d)"
+if ! npm pack --pack-destination "$TMP_DIR" >/dev/null 2>&1; then
+  FAIL=1; echo "    FAILED (npm pack)"
+else
+  TARBALL="$(ls "$TMP_DIR"/*.tgz)"
+  node -e '
+    const { execSync } = require("child_process");
+    const files = execSync(`tar -tzf "${process.argv[1]}"`).toString()
+      .split("\n").filter(Boolean).map(f => f.replace(/^package\//, ""));
+    const forbidden = files.filter(f =>
+      /\/?(\.git|\.GCC|\.gemini|\.antigravitycli|node_modules|target|models)\//.test(f) ||
+      /(^|\/)(\.gitignore|AGENTS\.md|CLAUDE\.md|CONTRIBUTING\.md|SKILL\.md|mcp|src|docs|\.node)$/.test(f) ||
+      /\.(tgz|tar\.gz)$/.test(f)
+    );
+    if (forbidden.length) { console.error("FORBIDDEN IN NPM PACK:"); forbidden.forEach(f => console.error("  - " + f)); process.exit(1); }
+    const required = ["index.js", "index.d.ts", "cli.js", "README.md", "LICENSE"];
+    const missing = required.filter(r => !files.includes(r));
+    if (missing.length) { console.error("MISSING CORE FILES:", missing.join(", ")); process.exit(1); }
+    console.log("    npm pack clean (" + files.length + " files)");
+  ' "$TARBALL" || { FAIL=1; echo "    FAILED"; }
+fi
+
+echo "==> [5/6] cargo package list (forbidden internal files scan)"
+if ! cargo package --allow-dirty --no-verify --list > "$TMP_DIR/cargo-list.txt" 2>/dev/null; then
+  FAIL=1; echo "    FAILED (cargo package)"
+else
+  node -e '
+    const fs = require("fs");
+    const files = fs.readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean);
+    const forbidden = files.filter(f => !f.includes(".cargo_vcs_info.json") && /\.node$|\.js$|(^|\/)package\.json$|docs\/|SKILL\.md|mcp\/|\.tgz/.test(f));
+    if (forbidden.length) { console.error("FORBIDDEN IN CARGO PACKAGE:"); forbidden.forEach(f => console.error("  - " + f)); process.exit(1); }
+    console.log("    cargo package clean (" + files.length + " files)");
+  ' "$TMP_DIR/cargo-list.txt" || { FAIL=1; echo "    FAILED"; }
+fi
+
+echo "==> [6/6] SHA256SUMS manifest"
+sha256sum bgustdown.linux-x64-gnu.node > SHA256SUMS
+cat SHA256SUMS
+rm -rf "$TMP_DIR"
+
+echo
+if [ "$FAIL" -ne 0 ]; then
+  echo "==> RELEASE VERIFICATION FAILED — do NOT publish."
+  exit 1
+fi
+echo "==> RELEASE VERIFICATION OK — ready to git push, npm publish, cargo publish."

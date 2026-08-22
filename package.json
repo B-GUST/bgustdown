@@ -1,11 +1,19 @@
 {
   "name": "bgustdown",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "High-performance document-to-markdown converter in Rust with NAPI-RS bindings.",
   "main": "index.js",
   "bin": {
     "bgustdown": "cli.js"
   },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "cli.js",
+    "README.md",
+    "LICENSE",
+    "LICENSE-MIT"
+  ],
   "types": "index.d.ts",
   "napi": {
     "name": "bgustdown",
@@ -17,8 +25,10 @@
     "artifacts": "napi artifacts",
     "build": "napi build --platform --release",
     "build:debug": "napi build --platform",
+    "mcp": "node mcp/src/index.js",
     "prepublishOnly": "napi prepublish -t npm",
     "test": "vitest",
+    "verify": "bash scripts/verify_release.sh",
     "version": "napi version"
   },
   "devDependencies": {
@@ -30,8 +40,11 @@
   },
   "license": "SEE LICENSE IN LICENSE",
   "optionalDependencies": {
-    "bgustdown-win32-x64-msvc": "0.1.4",
-    "bgustdown-darwin-x64": "0.1.4",
-    "bgustdown-linux-x64-gnu": "0.1.4"
+    "bgustdown-win32-x64-msvc": "0.2.1",
+    "bgustdown-darwin-x64": "0.2.1",
+    "bgustdown-linux-x64-gnu": "0.2.1"
+  },
+  "allowScripts": {
+    "esbuild@0.21.5": true
   }
 }
