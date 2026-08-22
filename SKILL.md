@@ -1,63 +1,37 @@
 ---
 name: bgustdown
-description: Engine for high-performance document ingestion, OCR, and semantic NLP dataset preparation.
-tools:
-  - name: convert_file
-    description: Convert complex local files (PDF, DOCX, XLSX, ODT, CSV) into clean, semantic Markdown.
-    arguments:
-      path:
-        type: string
-        description: The absolute or relative file path to the local document.
-        required: true
-  - name: prepare_nlp_data
-    description: Segment and build structured sentences from markdown or plain text, optimized for NLP datasets and RAG.
-    arguments:
-      text:
-        type: string
-        description: The raw text or markdown to segment.
-        required: true
-      source:
-        type: string
-        description: A label identifying the source repository or file name.
-        required: false
-      domain:
-        type: string
-        description: The semantic domain of the text (e.g. legal, financial, medical).
-        required: false
+description: Engine for high-performance document conversion (PDF, DOCX, XLSX, ODT, CSV) to clean semantic Markdown and NLP dataset preparation. Part of the BGUST ecosystem.
 ---
 
-# Claude Agent Skill: bgustdown
+# Agent Skill: bgustdown
 
-`bgustdown` is an industrial-grade document ingestion and data engineering skill for AI Agents. It provides native, lightning-fast conversion of complex business documents into clean, LLM-ready Markdown and NLP training datasets.
+`bgustdown` is an industrial-grade document ingestion and data engineering engine (Rust + NAPI) from the **BGUST ecosystem**. Use it to convert complex local documents into clean, LLM-ready Markdown and NLP training datasets.
 
-## 🛠️ Tool Integration Guide
+OCR is **not** part of this engine: scanned documents are delegated to the independent **`bgustreadimg`** service.
 
-### 1. `convert_file`
-Use this tool whenever the user provides a local document file (e.g. `.pdf`, `.docx`, `.xlsx`, `.odt`, `.csv`) and wants to extract its contents or convert it to markdown format.
+## Tool integration
 
-* **Usage Example:**
-  ```javascript
-  // When requested to convert a local file:
-  await tools.convert_file({ path: "./proposals/annual_report.pdf" });
-  ```
+Two ways to invoke the engine:
 
-### 2. `prepare_nlp_data`
-Use this tool to clean up raw text or convert a document into structured, segmented sentences for dataset training or embedding generation in vector stores (RAG).
+### 1. Via MCP server (recommended for agents)
 
-* **Usage Example:**
-  ```javascript
-  // Segmenting clean markdown text into structured sentences:
-  await tools.prepare_nlp_data({
-    text: "## Section 1\nThis is a sentence. And here is another one.",
-    source: "proposal-doc",
-    domain: "corporate"
-  });
-  ```
+Connect the `bgustdown-mcp` server (`npx bgustdown-mcp`) and call its tools:
 
-## 🧠 Instruction Set for Claude
+- `convert_file({ path })` — convert a local document to clean Markdown.
+- `prepare_nlp_data({ text, source?, domain? })` — segment text into structured sentences for NLP/RAG.
+- `preprocess_image({ input_path, output_path, windowSize?, k? })` — Sauvola binarization via `bgustreadimg` (if installed).
 
-When executing this skill, adhere to the following rules:
+If `convert_file` returns `[OCR_REQUIRED]`, the PDF has no text layer. Install `bgustreadimg` (`npm install -g bgustreadimg`), run `preprocess_image` on the scanned pages, then re-run `convert_file` on the result.
 
-1. **OCR Local fallback:** If a converted document contains images or scan layers, the native OCR engine will run automatically. Do not attempt to run external OCR unless the native convert fails.
-2. **Tabular formatting:** When converting Excel or CSV files, rely on the integrated Apache Arrow engine output which represents sheets as beautifully formatted markdown tables. Ensure headers are preserved.
-3. **Chunking & RAG pipeline:** Keep document headers (`#`, `##`, `###`) intact during post-processing to allow vector databases to chunk content along natural semantic boundaries.
+### 2. Via CLI (fallback)
+
+```bash
+npx bgustdown convert ./proposals/annual_report.pdf
+npx bgustdown prepare ./legal-text.docx
+```
+
+## Rules
+
+1. **OCR delegation:** Never attempt OCR inside `bgustdown`. If a converted PDF yields `[OCR_REQUIRED]`, delegate to `bgustreadimg` and re-convert.
+2. **Tabular formatting:** Excel/CSV sheets are emitted as Markdown tables with preserved headers.
+3. **Chunking & RAG:** Keep document headers (`#`, `##`, `###`) intact so vector databases chunk along natural semantic boundaries.

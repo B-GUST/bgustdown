@@ -21,58 +21,69 @@ El proyecto está diseñado bajo una arquitectura de **compilación dual** que s
 ### A. Canal Rust (Crates.io) 🦀
 *   **Destino:** Consumidores de Rust que importan `bgustdown` como biblioteca nativa.
 *   **Tipo de compilación:** Estática (`rlib`).
-*   **Manifiesto de Publicación:** [docs/crates/Cargo.toml](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/docs/crates/Cargo.toml).
+*   **Manifiesto de Publicación:** `docs/crates/Cargo.toml` (relativo a la raíz del repositorio).
     > [!NOTE]
     > Este manifiesto excluye de forma estricta las dependencias de bindings dynamic (`cdylib` nativas de NAPI) y los bloques de workspaces para garantizar que se compile de forma aislada y ligera en crates.io.
 
 ### B. Canal Node.js (NPM) 🟢
 *   **Destino:** Desarrolladores de Node.js y ejecución en CLI.
 *   **Tipo de compilación:** Dinámica (`cdylib` + NAPI-RS bindings).
-*   **Manifiesto de Publicación:** [package.json](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/package.json) (o [docs/npm/package.json](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/docs/npm/package.json)).
+*   **Manifiesto de Publicación:** `package.json` en la raíz (ver también `docs/npm/package.json`).
 *   **Dependencias de plataforma:** Las librerías de plataforma (`optionalDependencies`) deben coincidir exactamente en versión con el paquete core para evitar incompatibilidades binarias y fallos del ABI al cargar la extensión nativa `.node`.
+
+### C. Canal MCP Server 🤖
+*   **Destino:** Agentes de IA que consumen herramientas vía Model Context Protocol.
+*   **Paquete:** `bgustdown-mcp` (directorio `mcp/`).
+*   **Versionado:** Debe publicarse en npm con la misma versión que el core (`0.2.1`).
 
 ---
 
 ## 🛠️ 3. Protocolo de Lanzamiento Paso a Paso (Release Pipeline)
 
-Sigue esta lista de verificación rigurosa para realizar un nuevo despliegue de versión (ejemplo para versión `0.1.4`):
+Sigue esta lista de verificación rigurosa para realizar un nuevo despliegue de versión (ejemplo para versión `0.2.1`):
 
 ### Paso 1: Sincronización de Versión en Manifiestos
 Asegúrate de que la versión esté configurada uniformemente en todos los archivos de configuración:
-1.  **Cargo.toml principal:** [Cargo.toml](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/Cargo.toml) -> `version = "0.1.4"`
-2.  **Cargo.toml de Crates:** [docs/crates/Cargo.toml](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/docs/crates/Cargo.toml) -> `version = "0.1.4"`
-3.  **package.json principal:** [package.json](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/package.json) -> `"version": "0.1.4"`
-4.  **package.json de NPM:** [docs/npm/package.json](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/docs/npm/package.json) -> `"version": "0.1.4"`
-5.  **Optional Dependencies:** En [package.json](file:///home/august/code/bgust-nlp-ecosystem/bgustdown/package.json), actualiza los paquetes binarios específicos de plataforma a `"0.1.4"`.
+1.  **Cargo.toml principal:** `Cargo.toml` (raíz) -> `version = "0.2.1"`
+2.  **Cargo.toml de Crates:** `docs/crates/Cargo.toml` -> `version = "0.2.1"`
+3.  **package.json principal:** `package.json` (raíz) -> `"version": "0.2.1"`
+4.  **package.json de NPM:** `docs/npm/package.json` -> `"version": "0.2.1"`
+5.  **Optional Dependencies:** En `package.json` (raíz), actualiza los paquetes binarios específicos de plataforma a `"0.2.1"`.
+6.  **MCP Server:** `mcp/package.json` -> `"version": "0.2.1"`
 
-### Paso 2: Validación Local
-Antes de publicar, ejecuta y valida las compilaciones en tu máquina de desarrollo:
+### Paso 2: Validación Local (Release Gate)
+Antes de publicar, ejecuta el **gate de verificación** que compila, prueba y audita el contenido de los paquetes de distribución (npm y cargo):
 ```bash
-# 1. Validar compilación de Rust
-cargo check
-
-# 2. Compilar extensión nativa NAPI-RS de desarrollo
-npm run build
-
-# 3. Ejecutar pruebas unitarias e integración de Node
-npm test
+# Compila (cargo check + napi build), corre smoke tests, escanea que no
+# se filtren archivos internos en npm pack / cargo package y regenera SHA256SUMS.
+npm run verify
 ```
 
-### Paso 3: Publicación en Crates.io
-Una vez autenticado mediante `cargo login`:
+### Paso 3: Verificación de Integridad
+*   `git fsck --no-dangling` debe salir limpio.
+*   Revisa `git log --show-signature` y el `diff` de los archivos de configuración antes de cada release (los commits pueden estar automatizados por agentes).
+*   El manifiesto `SHA256SUMS` generado por `npm run verify` debe coincidir con el binario `.node` que se publica (verifícalo con `sha256sum -c SHA256SUMS`).
+
+### Paso 4: Publicación en Crates.io
+El crate se publica **desde la raíz** (la raíz es la única fuente de verdad; `docs/crates/` es solo referencia documental). El `[package] exclude` impide que se empaqueten archivos internos (docs, mcp, JS, etc.):
 ```bash
-# Se recomienda publicar desde el manifiesto limpio de crates
-cargo publish --manifest-path docs/crates/Cargo.toml
+cargo login <TOKEN>
+cargo publish --allow-dirty
 ```
 
-### Paso 4: Publicación en NPM
-Una vez autenticado mediante `npm login`:
+### Paso 5: Publicación en NPM
 1.  Genera los artefactos de compilación nativos para cada plataforma soportada.
 2.  Publica los paquetes de arquitectura y finalmente el paquete core:
 ```bash
 # Generar los artefactos finales
 napi build --platform --release
 
-# Publicar el paquete core (esto también disparará la verificación de napi-rs)
+# Publicar el paquete core (dispara la verificación de napi-rs)
 npm publish
+
+# Publicar el servidor MCP (mismo número de versión)
+cd mcp && npm publish
 ```
+3.  Verifica que el tarball publicado coincida con `dist.shasum` y la firma npm (`dist.signatures`).
+
+> **OCR:** los PDFs escaneados requieren el servicio independiente **`bgustreadimg`**, publicado por separado en el ecosistema BGUST.

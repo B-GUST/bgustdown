@@ -10,14 +10,13 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bgustdown = "0.1.3"
+bgustdown = "0.2.1"
 ```
 
-## What's New in v0.1.3
+## What's New in v0.2.1
 
-- **Native Rust Linkage (`rlib`):** The crate is now distributed as a standard Rust static library (`rlib`), allowing direct linking and native usage in standard Rust projects without relying on Node.js/NAPI.
-- **Isolated Workspace Bounds:** Cleaned up project boundaries to allow standalone compilation (`cargo build`) outside of monorepo workspace restrictions.
-- **Improved Crate Structure:** Standardized the distribution structure specifically for Cargo/crates.io.
+- **OCR decoupled:** Scanned PDFs are detected and marked with `BGUST_OCR_REQUIRED`; OCR is delegated to the independent `bgustreadimg` service (BGUST ecosystem).
+- **Lean dependencies:** Removed unused OCR/tokenizer/image dependencies for a lighter, faster build.
 
 ## Quick Start
 
@@ -34,4 +33,4 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 ## License
-MIT License.
+Business Source License 1.1 (BUSL-1.1). Part of the BGUST ecosystem.

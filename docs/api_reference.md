@@ -10,10 +10,10 @@ La API de Rust devuelve tipos nativos estándar y aprovecha el sistema de tipos 
 
 ### `Bgustdown` (Estructura Principal)
 
-La estructura central encapsula el motor de inferencia OCR y los optimizadores.
+La estructura central encapsula el motor de conversión de documentos y la preparación de datasets. El OCR de documentos escaneados se delega al servicio independiente `bgustreadimg` (ecosistema BGUST).
 
 #### `Bgustdown::new() -> Result<Self, Error>`
-Instancia un nuevo cliente de conversión. Carga en memoria las configuraciones del extractor y valida el estado de inicialización local del motor de inferencia/OCR.
+Instancia un nuevo cliente de conversión. No requiere modelos locales: el OCR de PDFs escaneados se delega al servicio independiente `bgustreadimg`.
 
 * **Retorno:**
   * `Ok(Bgustdown)`: Instancia inicializada.
@@ -61,7 +61,6 @@ export class Bgustdown {
 }
 
 export function convertFile(path: string): Promise<string>;
-export function convertText(input: string): string;
 ```
 
 ### Ejemplos de Integración en JavaScript/TypeScript

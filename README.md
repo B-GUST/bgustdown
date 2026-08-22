@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/bgustdown"><img src="https://img.shields.io/npm/v/bgustdown.svg?style=flat-square" alt="NPM Version"></a>
   <a href="https://crates.io/crates/bgustdown"><img src="https://img.shields.io/crates/v/bgustdown.svg?style=flat-square" alt="Crates Version"></a>
-  <img src="https://img.shields.io/badge/version-0.1.4-orange.svg?style=flat-square" alt="Stable Version">
+  <img src="https://img.shields.io/badge/version-0.2.1-orange.svg?style=flat-square" alt="Stable Version">
   <a href="https://doi.org/10.5281/zenodo.20090926"><img src="https://img.shields.io/badge/doi-10.5281/zenodo.20090926-blue.svg?style=flat-square" alt="DOI"></a>
 </p>
 
@@ -18,17 +18,21 @@
 
 `bgustdown` es una solución de ingeniería de datos de nivel industrial construida desde cero en **Rust**. Está diseñada para eliminar los cuellos de botella de rendimiento en pipelines de IA, RAG (Retrieval-Augmented Generation) y fine-tuning de LLMs, transformando archivos binarios corporativos complejos en Markdown estructurado y conjuntos de datos semánticos sin latencias innecesarias ni dependencias pesadas de runtime.
 
+> **Ecosistema BGUST.** `bgustdown` y `bgustreadimg` (OCR) son servicios independientes y publicables por separado que forman parte del ecosistema **BGUST** / **bgustforge**. El OCR de documentos escaneados se delega a `bgustreadimg`, no a `bgustdown`.
+
 ---
 
 ## 🌟 Características Clave
 
 *   **Motor de Ingesta Multi-Formato Ultra-Rápido (Rust):**
-    *   **PDF:** Extracción estructurada y limpia de texto y capas vectoriales usando `lopdf` and `pdf-extract`.
+    *   **PDF:** Extracción estructurada y limpia de texto y capas vectoriales usando `lopdf`.
     *   **Office (DOCX / ODT / XLSX):** Conversión directa de esquemas XML (a través de `quick-xml` y `calamine`) a Markdown, preservando tablas, listas y jerarquías de cabeceras.
 *   **Formato de Tablas Basado en Apache Arrow:**
     *   Representación interna de datos tabulares (CSV y hojas XLSX) usando **Apache Arrow**, lo que permite operaciones en memoria ultrarrápidas y conversiones de esquemas sin copia de memoria (Zero-Copy).
-*   **Procesamiento de Texto y Tokenización Local:**
-    *   Integración nativa con `tokenizers` de Hugging Face y modelos locales `candle-core` para segmentación semántica de oraciones orientada a entrenamiento RAG y NLP.
+*   **Preparación de Datasets NLP:**
+    *   Limpieza semántica determinista (`DatasetCleaner`) y segmentación de oraciones optimizada para pipelines de entrenamiento RAG y NLP.
+*   **Delegación de OCR (Ecosistema BGUST):**
+    *   Los PDFs escaneados se detectan y marcan con `BGUST_OCR_REQUIRED`; el OCR lo ejecuta el servicio independiente **`bgustreadimg`**.
 *   **Soporte NAPI-RS Nativo:**
     *   Bindings dinámicos y de alto rendimiento compilados en C/C++ cargados directamente por Node.js sin sobrecoste de llamadas externas.
 
@@ -41,29 +45,31 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
 ```
                            [ bgustdown Core ]
                                    │
-      ┌────────────────────────────┼────────────────────────────┐
-      ▼ (Librería Rust)            ▼ (Bindings Node/NAPI)       ▼ (Skill para Agentes)
- [ Canal Crates.io (v0.1.4) ]   [ Canal NPM / CLI (v0.1.4) ] [ Canal Skill de IA ]
-  - docs/crates/                 - docs/npm/                  - docs/skill/
-  - Importable como rlib         - Binario cdylib (.node)     - install_skill.sh
+      ┌────────────────────────────┼────────────────────────────┬──────────────────────┐
+      ▼ (Librería Rust)            ▼ (Bindings Node/NAPI)       ▼ (Skill para Agentes) ▼ (MCP Server)
+  [ Canal Crates.io (v0.2.1) ]   [ Canal NPM / CLI (v0.2.1) ] [ Canal Skill de IA ]  [ bgustdown-mcp ]
+  - docs/crates/                 - docs/npm/                  - SKILL.md            - mcp/
+  - Importable como rlib         - Binario cdylib (.node)     - install_skill.sh    - stdio local
 ```
+
+> El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (también del ecosistema BGUST). `bgustdown` detecta PDFs escaneados y devuelve un marcador `BGUST_OCR_REQUIRED` para delegar el proceso.
 
 ---
 
 ## 📦 Canales de Distribución
 
 ### 1. Canal Rust (Crates.io) 🦀
-*   **Versión Activa:** `v0.1.4`
+*   **Versión Activa:** `v0.2.1`
 *   **Tipo de Biblioteca:** Estática (`rlib`).
 *   **Uso:** Añade `bgustdown` a tu proyecto Rust:
     ```toml
     [dependencies]
-    bgustdown = "0.1.4"
+    bgustdown = "0.2.1"
     ```
 *   Ver detalles de publicación en: [docs/crates/README.md](./docs/crates/README.md).
 
 ### 2. Canal Node.js & CLI (NPM) 🟢
-*   **Versión Activa:** `v0.1.4`
+*   **Versión Activa:** `v0.2.1`
 *   **Tipo de Biblioteca:** Dinámica (`cdylib` mediante NAPI-RS).
 *   **Instalación:**
     ```bash
@@ -71,9 +77,14 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
     ```
 *   Ver detalles de publicación en: [docs/npm/README.md](./docs/npm/README.md).
 
-### 3. Canal Skill para Agentes de IA 🧠
-*   Integra las herramientas `convert_file` y `prepare_nlp_data` directamente en agentes autónomos (como Claude).
-*   Ver detalles y manifiesto en: [docs/skill/SKILL.md](./docs/skill/SKILL.md).
+### 3. Canal MCP Server 🤖
+*   Expone las herramientas `convert_file`, `prepare_nlp_data` y `preprocess_image` (OCR vía `bgustreadimg`) sobre el Model Context Protocol en **stdio local**.
+*   **Instalación:** `npm install -g bgustdown-mcp`
+*   Ver detalles en: [mcp/README.md](./mcp/README.md).
+
+### 4. Canal Skill para Agentes de IA 🧠
+*   Guía de uso del motor para agentes autónomos (MCP o CLI), incluyendo la delegación de OCR a `bgustreadimg`.
+*   Ver el manifiesto en: [SKILL.md](./SKILL.md) y el instalador en [docs/skill/install_skill.sh](./docs/skill/install_skill.sh).
 
 ---
 
@@ -113,4 +124,6 @@ Una vez enlazado o instalado globalmente:
 
 ## 📜 Licencia y Créditos
 
-Este proyecto se distribuye bajo la licencia MIT. Consulta el archivo `CREDITS.md` para atribuciones a las librerías de terceros (Apache Arrow, Calamine, NAPI-RS, Candle).
+Este proyecto se distribuye bajo la **Business Source License 1.1 (BUSL-1.1)**. Consulta el archivo `CREDITS.md` para atribuciones a las librerías de terceros (Apache Arrow, Calamine, NAPI-RS).
+
+> Parte del ecosistema **BGUST** / **bgustforge** — marca personal del desarrollador Benito August (B-GUST).

@@ -15,7 +15,7 @@ Para usar `bgustdown` de forma nativa en una aplicación Rust como una bibliotec
 Añade `bgustdown` directamente a tu archivo `Cargo.toml`:
 ```toml
 [dependencies]
-bgustdown = "0.1.3"
+bgustdown = "0.2.1"
 ```
 
 Alternativamente, ejecuta en tu terminal:
@@ -42,13 +42,33 @@ Los bindings nativos se compilarán/descargarán de forma automática según el 
 
 ---
 
-## 🤖 3. Instalación como Habilidad de IA (Agent-Native Skill)
+## 🤖 3. Instalación como Servicio MCP / Skill de Agentes
 
-Si estás integrando `bgustdown` en un framework de agentes autónomos compatibles con especificaciones OpenAPI/Skills:
+Si estás integrando `bgustdown` en un framework de agentes autónomos:
 
+**Opción A — Servidor MCP (stdio local):**
 ```bash
-npx skill add https://github.com/B-GUST/bgustdown
+npm install -g bgustdown-mcp
 ```
+Luego añade a tu cliente MCP (Claude Code, opencode, Cursor, etc.):
+```json
+{
+  "mcpServers": {
+    "bgustdown": {
+      "command": "npx",
+      "args": ["bgustdown-mcp"]
+    }
+  }
+}
+```
+
+**Opción B — Manifiesto Skill:**
+Instala el manifiesto de la skill en el directorio de skills de tu agente (`~/.claude/skills/` o `~/.opencode/skills/`):
+```bash
+./docs/skill/install_skill.sh
+```
+
+**OCR:** Los PDFs escaneados requieren el servicio independiente **`bgustreadimg`** (`npm install -g bgustreadimg`).
 
 ---
 

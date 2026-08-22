@@ -23,10 +23,11 @@ graph TD
     E --> H
     G --> I[Limpieza Semántica & Regex Engine]
     H --> I
-    I --> J[OCR Local Candle Engine si hay Imágenes]
-    J --> K[Salida Final: Markdown Limpio]
-    K --> L[Segmentador NLP / Sentence Tokenizer]
-    L --> M[Dataset JSONL / NSP Pairs]
+    I --> J{¿PDF escaneado?}
+    J -->|Sí| K[Marcador BGUST_OCR_REQUIRED → bgustreadimg]
+    J -->|No| L[Salida Final: Markdown Limpio]
+    L --> M[Segmentador NLP / Sentence Tokenizer]
+    M --> N[Dataset JSONL / NSP Pairs]
 ```
 
 ---
@@ -38,10 +39,10 @@ Para hojas de cálculo y datos tabulares estructurados (como archivos Excel y CS
 * Mapea directamente los datos utilizando vectores de **Apache Arrow** (`arrow-array`, `arrow-schema`).
 * Mantiene los datos en memoria con una disposición orientada a columnas de baja sobrecarga de serialización, facilitando la exportación inmediata hacia dataframes de Python o bases de datos de análisis a alta velocidad.
 
-### B. Inferencia OCR Local (Candle Vision Engine)
+### B. Delegación de OCR (Ecosistema BGUST)
 Para páginas PDF escaneadas o imágenes incrustadas dentro de los documentos:
-* `bgustdown` incorpora un motor de inferencia local e independiente basado en **Hugging Face Candle** (`candle-core`, `candle-transformers`).
-* Se utiliza un modelo ligero de visión artificial/OCR que corre localmente en la CPU o acelerador de hardware (vía bindings nativos) sin necesidad de hacer llamadas API de red ni requerir instalaciones de Python en el entorno.
+* `bgustdown` **no** ejecuta OCR. Detecta PDFs sin capa de texto (densidad de bloques baja) y devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->`.
+* El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (preprocesamiento Sauvola + inferencia ONNX local), también del ecosistema BGUST / bgustforge.
 
 ### C. Limpieza Semántica (`DatasetCleaner`)
 Al convertir a Markdown, los extractores crudos suelen arrastrar ruido estructurado (encabezados repetitivos, pies de página, saltos de página huérfanos). El motor incluye un procesador determinista basado en autómatas de expresiones regulares optimizadas que:

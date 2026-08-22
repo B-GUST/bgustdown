@@ -48,10 +48,24 @@ npx bgustdown convert ./my-document.pdf
 npx bgustdown prepare ./legal-text.docx
 ```
 
+## MCP Server
+
+Expose the engine tools (`convert_file`, `prepare_nlp_data`, `preprocess_image`) to AI agents via the Model Context Protocol:
+
+```bash
+npm install -g bgustdown-mcp
+```
+
+See [mcp/README.md](../mcp/README.md).
+
+## OCR Note
+
+OCR of scanned documents is handled by the independent **`bgustreadimg`** service (BGUST ecosystem), not by `bgustdown`.
+
 ## Attribution
 
 This project is conceptually inspired by Microsoft's **MarkItDown**. Re-engineered in Rust for extreme performance and AI specialization.
 
 ## License
 
-MIT License.
+Business Source License 1.1 (BUSL-1.1). Part of the BGUST ecosystem.

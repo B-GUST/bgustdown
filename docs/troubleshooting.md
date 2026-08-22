@@ -39,11 +39,17 @@ Este error ocurre cuando Node.js no puede encontrar el binario nativo compilado 
 
 ---
 
-## 🤖 3. Problemas de Inferencia OCR y Carga de Modelos
+## 🤖 3. OCR de Documentos Escaneados
 
-### A. Fallo de inicialización o falta de archivos del modelo
-Al instanciar `Bgustdown::new()`, el sistema busca localmente los archivos del modelo para la tokenización y la inferencia OCR offline. Si no se encuentran o están corruptos:
+### A. El PDF devuelve `BGUST_OCR_REQUIRED`
+Cuando un PDF no tiene capa de texto extraíble (documento escaneado), `bgustdown` devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->`. Esto no es un error: **el OCR no es responsabilidad de `bgustdown`**.
 
 * **Solución:**
-  * Asegúrate de que los archivos de pesos del modelo OCR y del tokenizador estén ubicados en la ruta esperada de tu sistema de archivos (por defecto, `models/nlp-core/`).
-  * Si estás operando en un entorno completamente desconectado de red, descarga previamente los modelos correspondientes (ej: `SmolLM2-135M` o similares) desde Hugging Face y colócalos en la carpeta de caché local del proyecto.
+  * Instala el servicio independiente del ecosistema: `npm install -g bgustreadimg`.
+  * Procesa las imágenes del documento con `bgustreadimg` (preprocesamiento Sauvola + OCR).
+  * Vuelve a convertir el resultado con `bgustdown`.
+
+### B. `preprocess_image` del MCP reporta que `bgustreadimg` no está instalado
+El MCP (`bgustdown-mcp`) carga `bgustreadimg` de forma opcional bajo demanda.
+
+* **Solución:** instala el paquete con `npm install -g bgustreadimg` y reinicia el servidor MCP.
