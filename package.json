@@ -12,7 +12,8 @@
     "cli.js",
     "README.md",
     "LICENSE",
-    "LICENSE-MIT"
+    "LICENSE-MIT",
+    "bgustdown.linux-x64-gnu.node"
   ],
   "types": "index.d.ts",
   "napi": {
