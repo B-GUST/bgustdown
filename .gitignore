@@ -33,3 +33,6 @@ Thumbs.db
 
 # Ignore models binaries
 models/
+
+# Native NAPI build artifacts (rebuilt at release time)
+*.node
