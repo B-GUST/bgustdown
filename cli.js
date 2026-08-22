@@ -14,6 +14,9 @@ async function main() {
       process.exit(1);
     }
     const md = await client.convert(filePath);
+    if (md.includes('BGUST_OCR_REQUIRED')) {
+      console.error('\n[OCR requerido] El PDF no tiene capa de texto extraíble. El OCR lo ejecuta el servicio independiente `bgustreadimg`.\n  Instálalo con: npm install -g bgustreadimg\n  Procesa las imágenes del documento y vuelve a convertir.\n');
+    }
     console.log(md);
   } else if (command === 'prepare') {
     const filePath = path.resolve(args[0]);

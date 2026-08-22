@@ -52,8 +52,3 @@ impl Bgustdown {
         Ok(sentences)
     }
 }
-
-#[napi]
-pub fn convert_text(input: String) -> String {
-    format!("Converted: {}", input)
-}

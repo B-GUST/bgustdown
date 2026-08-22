@@ -71,9 +71,11 @@ pub fn convert_pdf(path: &str) -> Result<String, String> {
     }
 
     if blocks.len() < 5 || blocks.iter().map(|b| b.text.len()).sum::<usize>() < 100 {
-        // Fallback a bgustreadimg OCR (Surya ONNX)
-        let _ = bgustreadimg::ocr::OcrEngine::new("../bgustreadimg/models/surya-onnx/model.onnx");
-        return Ok("[Sugerencia: PDF escaneado detectado. Se procesará vía bgustreadimg (Surya OCR)]".to_string());
+        // PDF escaneado / sin capa de texto: el OCR lo ejecuta bgustreadimg (servicio independiente del ecosistema).
+        return Ok(format!(
+            "{}[OCR requerido: este PDF no tiene capa de texto extraíble. El OCR lo ejecuta el servicio independiente `bgustreadimg` (instalación: `npm install -g bgustreadimg`). Procesa las imágenes del documento y vuelve a convertir.]",
+            "<!-- BGUST_OCR_REQUIRED -->\n\n"
+        ));
     }
 
     // Calcular el font size más común (texto base / párrafo)
