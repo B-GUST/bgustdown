@@ -18,7 +18,7 @@
 
 `bgustdown` es una solución de ingeniería de datos de nivel industrial construida desde cero en **Rust**. Está diseñada para eliminar los cuellos de botella de rendimiento en pipelines de IA, RAG (Retrieval-Augmented Generation) y fine-tuning de LLMs, transformando archivos binarios corporativos complejos en Markdown estructurado y conjuntos de datos semánticos sin latencias innecesarias ni dependencias pesadas de runtime.
 
-> **Ecosistema BGUST.** `bgustdown` y `bgustreadimg` (OCR) son servicios independientes y publicables por separado que forman parte del ecosistema **BGUST** / **bgustforge**. El OCR de documentos escaneados se delega a `bgustreadimg`, no a `bgustdown`.
+> **Ecosistema BGUST.** `bgustdown` y `bgustreadimg` (OCR) son servicios independientes y publicables por separado que forman parte del ecosistema **BGUST** / **bgustforge**. El OCR de documentos escaneados se delega a `bgustreadimg` (transcripción PP-OCRv5 desde v0.3.0), no a `bgustdown`.
 
 ---
 
@@ -32,7 +32,7 @@
 *   **Preparación de Datasets NLP:**
     *   Limpieza semántica determinista (`DatasetCleaner`) y segmentación de oraciones optimizada para pipelines de entrenamiento RAG y NLP.
 *   **Delegación de OCR (Ecosistema BGUST):**
-    *   Los PDFs escaneados se detectan y marcan con `BGUST_OCR_REQUIRED`; el OCR lo ejecuta el servicio independiente **`bgustreadimg`**.
+    *   Los PDFs escaneados se detectan y marcan con `BGUST_OCR_REQUIRED`; la transcripción la ejecuta el servicio independiente **`bgustreadimg`** (PP-OCRv5, v0.3.0+).
 *   **Soporte NAPI-RS Nativo:**
     *   Bindings dinámicos y de alto rendimiento compilados en C/C++ cargados directamente por Node.js sin sobrecoste de llamadas externas.
 
@@ -52,7 +52,7 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
   - Importable como rlib         - Binario cdylib (.node)     - install_skill.sh    - stdio local
 ```
 
-> El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (también del ecosistema BGUST). `bgustdown` detecta PDFs escaneados y devuelve un marcador `BGUST_OCR_REQUIRED` para delegar el proceso.
+> El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (también del ecosistema BGUST). `bgustdown` detecta PDFs escaneados y devuelve un marcador `BGUST_OCR_REQUIRED` para delegar la transcripción.
 
 ---
 
@@ -78,7 +78,7 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
 *   Ver detalles de publicación en: [docs/npm/README.md](./docs/npm/README.md).
 
 ### 3. Canal MCP Server 🤖
-*   Expone las herramientas `convert_file`, `prepare_nlp_data` y `preprocess_image` (OCR vía `bgustreadimg`) sobre el Model Context Protocol en **stdio local**.
+*   Expone las herramientas `convert_file`, `prepare_nlp_data`, `preprocess_image` y `ocr_image` (transcripción PP-OCRv5 vía `bgustreadimg`) sobre el Model Context Protocol en **stdio local**.
 *   **Instalación:** `npm install -g bgustdown-mcp`
 *   Ver detalles en: [mcp/README.md](./mcp/README.md).
 

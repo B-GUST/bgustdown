@@ -15,7 +15,7 @@ const { convertFile, Bgustdown } = bgustdown;
 
 const OCR_REQUIRED_MARKER = 'BGUST_OCR_REQUIRED';
 const SERVER_NAME = 'bgustdown';
-const SERVER_VERSION = '0.2.1';
+const SERVER_VERSION = '0.3.0';
 
 const server = new Server(
   { name: SERVER_NAME, version: SERVER_VERSION },
@@ -66,6 +66,24 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
         },
         required: ['input_path', 'output_path']
       }
+    },
+    {
+      name: 'ocr_image',
+      description:
+        'Transcribe text from a document image (scanned PDF page, photo, screenshot) using the ' +
+        'PP-OCRv5 engine of the independent bgustreadimg package. Requires the OCR models ' +
+        '(run `npx bgustreadimg models install` or scripts/download_models.sh from the bgustreadimg release).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          image_path: { type: 'string', description: 'Path to the document image (PNG/JPEG).' },
+          det_model: { type: 'string', description: 'Path to det.onnx (default: models/det.onnx).' },
+          rec_model: { type: 'string', description: 'Path to rec.onnx (default: models/rec.onnx).' },
+          dict_path: { type: 'string', description: 'Path to ppocrv5_dict.txt (default: models/ppocrv5_dict.txt).' },
+          binarize: { type: 'boolean', description: 'Apply Sauvola pre-processing first. Default true.' }
+        },
+        required: ['image_path']
+      }
     }
   ]
 }));
@@ -86,10 +104,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const markdown = await convertFile(filePath);
         if (markdown.includes(OCR_REQUIRED_MARKER)) {
           return textResult(
-            '[OCR_REQUIRED] El PDF no tiene capa de texto extraíble. El OCR lo ejecuta el servicio independiente `bgustreadimg`:\n' +
-              '1) Instálalo con: npm install -g bgustreadimg\n' +
-              '2) Procesa las imágenes del documento con la tool `preprocess_image` (o el CLI de bgustreadimg).\n' +
-              '3) Vuelve a convertir el resultado.'
+            '[OCR_REQUIRED] El PDF no tiene capa de texto extraíble. Para transcribir el contenido:\n' +
+              '1) Asegúrate de tener instalado: npm install -g bgustreadimg\n' +
+              '2) Descarga los modelos OCR una vez (desde el release v0.3.0 de GitHub):\n' +
+              '   bash scripts/download_models.sh  (o el script equivalente del paquete bgustreadimg)\n' +
+              '3) Usa la tool `ocr_image` sobre las imágenes de las páginas escaneadas.\n' +
+              '4) Vuelve a convertir el documento con la transcripción.'
           );
         }
         return textResult(markdown);
@@ -131,6 +151,31 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const clean = await bgustreadimg.preprocessImage(fs.readFileSync(inputPath), config);
         fs.writeFileSync(outputPath, clean);
         return textResult(`Imagen preprocesada (binarización Sauvola) guardada en: ${outputPath}`);
+      }
+
+      case 'ocr_image': {
+        if (!args || !args.image_path) {
+          return textResult('Error: missing required argument "image_path".');
+        }
+        let bgustreadimg;
+        try {
+          bgustreadimg = require('bgustreadimg');
+        } catch {
+          return textResult(
+            'Error: el paquete `bgustreadimg` no está instalado. Instálalo con: npm install -g bgustreadimg'
+          );
+        }
+        const imagePath = path.resolve(args.image_path);
+        if (!fs.existsSync(imagePath)) {
+          return textResult(`Error: image not found at ${imagePath}`);
+        }
+        const config = {};
+        if (args.det_model) config.detModel = args.det_model;
+        if (args.rec_model) config.recModel = args.rec_model;
+        if (args.dict_path) config.dictPath = args.dict_path;
+        if (args.binarize !== undefined) config.binarize = args.binarize;
+        const result = bgustreadimg.ocrImage(fs.readFileSync(imagePath), config);
+        return textResult(result.text || '(sin texto detectado)');
       }
 
       default:
