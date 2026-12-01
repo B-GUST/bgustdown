@@ -23,9 +23,23 @@ const md = await convertFile(csv);
 if (md.includes('| name | amount |') && md.includes('Item A')) ok('convert_file (CSV → markdown table)');
 else fail('convert_file CSV output unexpected');
 
-const sentences = client.prepareTrainingData(md, 'smoke', 'demo');
+const sentences = await client.prepareTrainingData(md);
 if (Array.isArray(sentences) && sentences.length > 0) ok(`prepare_training_data (${sentences.length} sentence(s))`);
 else fail('prepare_training_data returned no sentences');
+
+const jsonl = await client.exportDatasetJsonl(md, 'smoke', 'demo');
+if (jsonl.includes('"source":"smoke"') && jsonl.includes('"domain":"demo"')) ok('export_dataset_jsonl (metadata preservada)');
+else fail('export_dataset_jsonl perdió metadata');
+
+const irregular = join(dir, 'irregular.csv');
+writeFileSync(irregular, 'a,b\n1,2\n3\n');
+try {
+  const irregularMd = await convertFile(irregular);
+  if (irregularMd.includes('| 3 |  |')) ok('CSV irregular no aborta');
+  else fail('CSV irregular renderizado incorrectamente');
+} catch (error) {
+  fail(`CSV irregular abortó: ${error.message}`);
+}
 
 const scannedPdf = join(dir, 'scanned.pdf');
 const minimalPdf = () => {

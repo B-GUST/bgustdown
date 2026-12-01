@@ -1,37 +1,70 @@
-/// Segmentación de oraciones robusta y compatible con Rust.
-/// Utiliza una lógica de división basada en puntuación y reglas de limpieza.
+use crate::limits::MAX_SENTENCES;
+
+/// Segmentación de oraciones basada en puntuación final.
+///
+/// Recorre el texto con `char_indices()` en lugar de materializar un
+/// `Vec<char>` (que cuadruplicaba el uso de memoria del documento completo).
 pub fn segment_sentences(text: &str) -> Vec<String> {
     let mut sentences = Vec::new();
-    let mut current = String::new();
-    
-    let chars: Vec<char> = text.chars().collect();
-    for i in 0..chars.len() {
-        current.push(chars[i]);
-        
-        // Si encontramos un punto, signo de exclamación o interrogación
-        if chars[i] == '.' || chars[i] == '!' || chars[i] == '?' {
-            // Verificar que no sea una abreviatura (regla simple: si hay espacio después y el siguiente es Mayúscula)
-            let is_at_end = i + 1 == chars.len();
-            let has_space_after = !is_at_end && chars[i+1].is_whitespace();
-            
-            if is_at_end || has_space_after {
-                sentences.push(current.trim().to_string());
-                current = String::new();
-            }
+    let mut start = 0usize;
+
+    for (index, character) in text.char_indices() {
+        if !matches!(character, '.' | '!' | '?') {
+            continue;
+        }
+
+        let end = index + character.len_utf8();
+        let boundary = match text[end..].chars().next() {
+            None => true,
+            Some(next) => next.is_whitespace(),
+        };
+        if !boundary {
+            continue;
+        }
+
+        push_sentence(&mut sentences, &text[start..end]);
+        start = end;
+
+        if sentences.len() >= MAX_SENTENCES {
+            return sentences;
         }
     }
-    
-    if !current.trim().is_empty() {
-        sentences.push(current.trim().to_string());
-    }
 
-    sentences.into_iter().filter(|s| s.len() > 2).collect()
+    push_sentence(&mut sentences, &text[start..]);
+    sentences
 }
 
-pub fn create_nsp_pairs(sentences: Vec<String>) -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
-    for i in 0..sentences.len().saturating_sub(1) {
-        pairs.push((sentences[i].clone(), sentences[i+1].clone()));
+fn push_sentence(sentences: &mut Vec<String>, candidate: &str) {
+    let sentence = candidate.trim();
+    if sentence.chars().count() > 2 {
+        sentences.push(sentence.to_string());
     }
-    pairs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::segment_sentences;
+
+    #[test]
+    fn splits_on_terminators() {
+        let sentences = segment_sentences("Una frase. Otra frase! ¿Y esta?");
+        assert_eq!(sentences, vec!["Una frase.", "Otra frase!", "¿Y esta?"]);
+    }
+
+    #[test]
+    fn does_not_split_inside_numbers() {
+        let sentences = segment_sentences("El valor es 3.14 y sube");
+        assert_eq!(sentences, vec!["El valor es 3.14 y sube"]);
+    }
+
+    #[test]
+    fn ignores_tiny_fragments() {
+        assert!(segment_sentences("a. bb. ccc.").contains(&"ccc.".to_string()));
+    }
+
+    #[test]
+    fn handles_non_ascii_without_panicking() {
+        let sentences = segment_sentences("Añadimos acción. ¡Hecho!");
+        assert_eq!(sentences.len(), 2);
+    }
 }

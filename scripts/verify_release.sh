@@ -62,9 +62,17 @@ else
   ' "$TMP_DIR/cargo-list.txt" || { FAIL=1; echo "    FAILED"; }
 fi
 
-echo "==> [6/6] SHA256SUMS manifest"
-sha256sum bgustdown.linux-x64-gnu.node > SHA256SUMS
-cat SHA256SUMS
+echo "==> [6/6] SHA256SUMS manifest (todos los binarios generados)"
+shopt -s nullglob
+ARTIFACTS=(*.node)
+if [ "${#ARTIFACTS[@]}" -eq 0 ]; then
+  echo "    FAILED: no se generó ningún binario .node"
+  FAIL=1
+else
+  sha256sum "${ARTIFACTS[@]}" > SHA256SUMS
+  if ! sha256sum -c SHA256SUMS; then FAIL=1; echo "    FAILED"; else echo "    OK (${#ARTIFACTS[@]} artefactos)"; fi
+  echo "    Nota: SHA256SUMS no es una firma; publicar con 'npm publish --provenance' y firmar el tag de git."
+fi
 rm -rf "$TMP_DIR"
 
 echo

@@ -1,62 +1,80 @@
-use arrow::array::{ArrayRef, StringArray};
-use arrow::record_batch::RecordBatch;
-use arrow_schema::{DataType, Field, Schema};
-use calamine::{open_workbook_auto, Reader, Sheets};
-use std::sync::Arc;
+use crate::converters::escape_cell;
+use crate::limits::MAX_SHEET_CELLS;
+use calamine::{open_workbook_auto, Data, Reader, Sheets};
+
+/// Convierte una celda a texto. Las fechas se formatean como ISO en lugar de
+/// exponer el número de serie de Excel, y los errores de fórmula se omiten.
+fn cell_to_string(cell: &Data) -> String {
+    match cell {
+        Data::DateTime(datetime) => datetime
+            .as_datetime()
+            .map(|datetime| datetime.format("%Y-%m-%d %H:%M:%S").to_string())
+            .unwrap_or_else(|| cell.to_string()),
+        Data::Error(_) => String::new(),
+        other => other.to_string(),
+    }
+}
 
 pub fn convert_excel(path: &str) -> Result<String, String> {
     let mut workbook: Sheets<_> = open_workbook_auto(path).map_err(|e| e.to_string())?;
     let sheet_names = workbook.sheet_names().to_vec();
-    
+
     let mut markdown = String::new();
+    let mut warnings: Vec<String> = Vec::new();
+    let mut rendered_sheets = 0usize;
 
     for sheet_name in sheet_names {
-        if let Ok(range) = workbook.worksheet_range(&sheet_name) {
-            markdown.push_str(&format!("## Sheet: {}\n\n", sheet_name));
-            
-            // Convert range to Arrow RecordBatch for optimized processing
-            let width = range.width();
-            let height = range.height();
-            let mut columns: Vec<Vec<String>> = vec![vec![String::new(); height]; width];
-            
-            for (r, row) in range.rows().enumerate() {
-                for (c, cell) in row.iter().enumerate() {
-                    columns[c][r] = cell.to_string();
+        match workbook.worksheet_range(&sheet_name) {
+            Ok(range) => {
+                let width = range.width();
+                let height = range.height();
+                if width == 0 || height == 0 {
+                    continue;
                 }
-            }
 
-            let fields: Vec<Field> = (0..width)
-                .map(|i| Field::new(format!("col_{}", i), DataType::Utf8, true))
-                .collect();
-            let schema = Arc::new(Schema::new(fields));
-
-            let arrays: Vec<ArrayRef> = columns
-                .into_iter()
-                .map(|col| Arc::new(StringArray::from(col)) as ArrayRef)
-                .collect();
-
-            let batch = RecordBatch::try_new(schema, arrays).map_err(|e| e.to_string())?;
-
-            // Generate Markdown Table from Arrow Batch
-            for r in 0..batch.num_rows() {
-                markdown.push_str("| ");
-                for c in 0..batch.num_columns() {
-                    let column = batch.column(c).as_any().downcast_ref::<StringArray>().unwrap();
-                    markdown.push_str(column.value(r));
-                    markdown.push_str(" | ");
+                if width.saturating_mul(height) > MAX_SHEET_CELLS {
+                    warnings.push(format!(
+                        "hoja `{sheet_name}` omitida: {width}x{height} excede el límite de {MAX_SHEET_CELLS} celdas"
+                    ));
+                    continue;
                 }
-                markdown.push_str("\n");
-                
-                if r == 0 {
-                    markdown.push_str("| ");
-                    for _ in 0..batch.num_columns() {
-                        markdown.push_str(" --- | ");
+
+                markdown.push_str(&format!("## Sheet: {}\n\n", sheet_name));
+
+                for (index, row) in range.rows().enumerate() {
+                    markdown.push('|');
+                    for column in 0..width {
+                        markdown.push(' ');
+                        let value = row.get(column).map(cell_to_string).unwrap_or_default();
+                        markdown.push_str(&escape_cell(&value));
+                        markdown.push_str(" |");
                     }
-                    markdown.push_str("\n");
+                    markdown.push('\n');
+
+                    if index == 0 {
+                        markdown.push('|');
+                        for _ in 0..width {
+                            markdown.push_str(" --- |");
+                        }
+                        markdown.push('\n');
+                    }
                 }
+                markdown.push('\n');
+                rendered_sheets += 1;
             }
-            markdown.push_str("\n");
+            Err(error) => warnings.push(format!("hoja `{sheet_name}` omitida: {error}")),
         }
+    }
+
+    if rendered_sheets == 0 {
+        if warnings.is_empty() {
+            return Ok(String::new());
+        }
+        return Err(warnings.join("; "));
+    }
+
+    if !warnings.is_empty() {
+        markdown.push_str(&format!("<!-- BGUST_WARNING: {} -->", warnings.join("; ")));
     }
 
     Ok(markdown.trim().to_string())

@@ -27,14 +27,14 @@
 *   **Motor de Ingesta Multi-Formato Ultra-Rápido (Rust):**
     *   **PDF:** Extracción estructurada y limpia de texto y capas vectoriales usando `lopdf`.
     *   **Office (DOCX / ODT / XLSX):** Conversión directa de esquemas XML (a través de `quick-xml` y `calamine`) a Markdown, preservando tablas, listas y jerarquías de cabeceras.
-*   **Formato de Tablas Basado en Apache Arrow:**
-    *   Representación interna de datos tabulares (CSV y hojas XLSX) usando **Apache Arrow**, lo que permite operaciones en memoria ultrarrápidas y conversiones de esquemas sin copia de memoria (Zero-Copy).
+*   **Tablas con límites explícitos:**
+    *   Las celdas de CSV y hojas XLSX se validan con cotas de filas/celdas antes de renderizarse como Markdown, con escape de `|` y saltos de línea para no romper la tabla.
 *   **Preparación de Datasets NLP:**
     *   Limpieza semántica determinista (`DatasetCleaner`) y segmentación de oraciones optimizada para pipelines de entrenamiento RAG y NLP.
 *   **Delegación de OCR (Ecosistema BGUST):**
     *   Los PDFs escaneados se detectan y marcan con `BGUST_OCR_REQUIRED`; la transcripción la ejecuta el servicio independiente **`bgustreadimg`** (PP-OCRv5, v0.3.0+).
 *   **Soporte NAPI-RS Nativo:**
-    *   Bindings dinámicos y de alto rendimiento compilados en C/C++ cargados directamente por Node.js sin sobrecoste de llamadas externas.
+    *   Bindings compilados en Rust cargados directamente por Node.js mediante NAPI-RS; el trabajo de parseo se ejecuta en `spawn_blocking` con concurrencia limitada para no bloquear el event loop.
 
 ---
 
@@ -124,6 +124,6 @@ Una vez enlazado o instalado globalmente:
 
 ## 📜 Licencia y Créditos
 
-Este proyecto se distribuye bajo la **Business Source License 1.1 (BUSL-1.1)**. Consulta el archivo `CREDITS.md` para atribuciones a las librerías de terceros (Apache Arrow, Calamine, NAPI-RS).
+Este proyecto se distribuye bajo la **Business Source License 1.1 (BUSL-1.1)**. Consulta el archivo `CREDITS.md` para atribuciones a las librerías de terceros (Calamine, lopdf, quick-xml, NAPI-RS).
 
 > Parte del ecosistema **BGUST** / **bgustforge** — marca personal del desarrollador Benito August (B-GUST).

@@ -8,10 +8,12 @@
   },
   "files": [
     "src/index.js",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test": "node test/sandbox.mjs"
   },
   "engines": {
     "node": ">=18"
@@ -37,7 +39,7 @@
     "converter",
     "nlp"
   ],
-  "license": "SEE LICENSE IN ../LICENSE",
+  "license": "BUSL-1.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/B-GUST/bgustdown.git"

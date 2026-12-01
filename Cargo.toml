@@ -3,12 +3,12 @@ name = "bgustdown"
 version = "0.2.1"
 edition = "2021"
 authors = ["B-GUST <augustbenitogroup@gmail.com>"]
-license-file = "LICENSE"
+license = "BUSL-1.1"
 description = "High-performance document-to-markdown & NLP dataset engine in Rust with NAPI-RS bindings."
 repository = "https://github.com/B-GUST/bgustdown"
 homepage = "https://bgustdown.lat"
 documentation = "https://bgustdown.lat"
-keywords = ["markdown", "nlp", "arrow", "converter"]
+keywords = ["markdown", "nlp", "converter", "pdf", "docx"]
 categories = ["text-processing", "parser-implementations"]
 exclude = [
   "docs/",
@@ -32,18 +32,21 @@ crate-type = ["rlib", "cdylib"]
 [workspace]
 
 [dependencies]
-napi = { version = "2.12", features = ["async"] }
-napi-derive = "2.12"
-calamine = "0.24"
-quick-xml = "0.31"
-lopdf = "0.32"
-zip = "0.6"
+napi = { version = "2.16", features = ["async", "tokio_sync"] }
+napi-derive = "2.16"
+calamine = { version = "0.39", features = ["dates"] }
+quick-xml = "0.42"
+lopdf = "0.47"
+zip = "9"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-csv = "1.3"
-arrow = { version = "58.3.0", default-features = false, features = ["csv"] }
-arrow-schema = "58.3.0"
-regex = "1.10"
+csv = "1.4"
+regex = "1.13"
 
 [build-dependencies]
 napi-build = "2.0"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "symbols"

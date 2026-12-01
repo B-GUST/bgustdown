@@ -14,13 +14,11 @@ markitdown/
 # Rust / Cargo
 target/
 **/*.rs.bk
-Cargo.lock
 
 # Node.js
 node_modules/
 npm-debug.log*
 *.tgz
-package-lock.json
 
 # Local Testing
 test_local.js

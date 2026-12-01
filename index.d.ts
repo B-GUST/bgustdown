@@ -7,5 +7,14 @@ export declare function convertFile(path: string): Promise<string>
 export declare class Bgustdown {
   constructor()
   convert(path: string): Promise<string>
-  prepareTrainingData(text: string, source: string, domain: string): Array<string>
+  /**
+   * Segmenta texto en oraciones. El texto puede venir de cualquier fuente,
+   * por eso se limpia antes de segmentar.
+   */
+  prepareTrainingData(text: string): Promise<Array<string>>
+  /**
+   * Devuelve un dataset JSONL con `text` y metadata (`source`, `domain`,
+   * `layout_order`) por oración.
+   */
+  exportDatasetJsonl(text: string, source: string, domain: string): Promise<string>
 }

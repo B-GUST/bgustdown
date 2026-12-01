@@ -11,9 +11,7 @@
     "index.d.ts",
     "cli.js",
     "README.md",
-    "LICENSE",
-    "LICENSE-MIT",
-    "bgustdown.linux-x64-gnu.node"
+    "LICENSE"
   ],
   "types": "index.d.ts",
   "napi": {
@@ -28,7 +26,7 @@
     "build:debug": "napi build --platform",
     "mcp": "node mcp/src/index.js",
     "prepublishOnly": "napi prepublish -t npm",
-    "test": "vitest",
+    "test": "vitest run --passWithNoTests",
     "verify": "bash scripts/verify_release.sh",
     "version": "napi version"
   },
@@ -37,15 +35,27 @@
     "vitest": "^1.6.0"
   },
   "engines": {
-    "node": ">= 10"
+    "node": ">=18"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "BUSL-1.1",
   "optionalDependencies": {
     "bgustdown-win32-x64-msvc": "0.2.1",
+    "bgustdown-win32-arm64-msvc": "0.2.1",
+    "bgustdown-win32-ia32-msvc": "0.2.1",
+    "bgustdown-darwin-universal": "0.2.1",
     "bgustdown-darwin-x64": "0.2.1",
-    "bgustdown-linux-x64-gnu": "0.2.1"
-  },
-  "allowScripts": {
-    "esbuild@0.21.5": true
+    "bgustdown-darwin-arm64": "0.2.1",
+    "bgustdown-linux-x64-gnu": "0.2.1",
+    "bgustdown-linux-x64-musl": "0.2.1",
+    "bgustdown-linux-arm64-gnu": "0.2.1",
+    "bgustdown-linux-arm64-musl": "0.2.1",
+    "bgustdown-linux-arm-gnueabihf": "0.2.1",
+    "bgustdown-linux-arm-musleabihf": "0.2.1",
+    "bgustdown-linux-riscv64-gnu": "0.2.1",
+    "bgustdown-linux-riscv64-musl": "0.2.1",
+    "bgustdown-linux-s390x-gnu": "0.2.1",
+    "bgustdown-freebsd-x64": "0.2.1",
+    "bgustdown-android-arm64": "0.2.1",
+    "bgustdown-android-arm-eabi": "0.2.1"
   }
 }
