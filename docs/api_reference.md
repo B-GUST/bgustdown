@@ -36,20 +36,25 @@ Método asíncrono para convertir cualquier documento estructurado a Markdown li
 let markdown = engine.convert("mi_reporte.pdf".to_string()).await?;
 ```
 
-#### `Bgustdown::prepare_training_data(&self, text: String, source: String, domain: String) -> Result<Vec<String>, Error>`
-Segmenta texto limpio en oraciones optimizadas para alimentar pipelines de entrenamiento NLP o pares de Next Sentence Prediction (NSP).
+#### `Bgustdown::prepare_training_data(&self, text: String) -> Result<Vec<String>, Error>`
+Segmenta texto limpio en oraciones optimizadas para pipelines NLP/RAG. El trabajo se ejecuta en `tokio::task::spawn_blocking` con un semáforo de 4 conversiones simultáneas, por lo que no bloquea el hilo de JavaScript.
 * **Argumentos:**
-  * `text`: Texto fuente limpio en Markdown o texto plano.
-  * `source`: Identificador de origen de datos (con fines de etiquetado).
-  * `domain`: Dominio semántico (ej: `"legal"`, `"financiero"`).
+  * `text`: Texto fuente en Markdown o texto plano (máximo 16 MiB).
 * **Retorno:**
   * `Ok(Vec<String>)`: Vector de oraciones curadas y segmentadas.
+
+#### `Bgustdown::export_dataset_jsonl(&self, text: String, source: String, domain: String) -> Result<String, Error>`
+Igual que `prepare_training_data`, pero emite un objeto JSONL por oración con `text` y `metadata` (`source`, `domain`, `layout_order`).
+
+```rust
+let jsonl = engine.export_dataset_jsonl(text, "local-pdf".into(), "billing".into()).await?;
+```
 
 ---
 
 ## 🟢 2. API de Node.js / TypeScript
 
-Los bindings de JavaScript se exponen a través de clases nativas con rendimiento asíncrono no bloqueante en el Thread Pool de libuv.
+Los bindings de JavaScript se exponen a través de clases nativas. El parseo se ejecuta en `spawn_blocking`, fuera del hilo de JavaScript y de los workers de tokio, con concurrencia limitada.
 
 ### Definición de Tipos (`index.d.ts`)
 
@@ -57,7 +62,8 @@ Los bindings de JavaScript se exponen a través de clases nativas con rendimient
 export class Bgustdown {
   constructor();
   convert(path: string): Promise<string>;
-  prepareTrainingData(text: string, source: string, domain: string): string[];
+  prepareTrainingData(text: string): Promise<string[]>;
+  exportDatasetJsonl(text: string, source: string, domain: string): Promise<string>;
 }
 
 export function convertFile(path: string): Promise<string>;
@@ -92,8 +98,11 @@ async function main() {
   console.log("Markdown obtenido:", markdown);
 
   // Preparar dataset para procesamiento NLP posterior
-  const sentences = client.prepareTrainingData(markdown, 'local-pdf', 'billing');
+  const sentences = await client.prepareTrainingData(markdown);
   console.log(`Se extrajeron ${sentences.length} oraciones para entrenamiento.`);
+
+  const jsonl = await client.exportDatasetJsonl(markdown, 'local-pdf', 'billing');
+  console.log(jsonl.split('\n')[0]);
 }
 main();
 ```

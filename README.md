@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>El Motor Definitivo de Ingesta de Documentos y Preparación de Datasets NLP de Alto Rendimiento.</b><br>
-  <i>Convierte PDF, DOCX, XLSX, ODT y CSV a Markdown Limpio y Estructuras Arrow en Milisegundos.</i>
+  <i>Convierte PDF, DOCX, XLSX, ODT y CSV a Markdown limpio y datasets NLP listos para RAG.</i>
 </p>
 
 <p align="center">

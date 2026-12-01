@@ -30,17 +30,21 @@ if ! command -v npm &> /dev/null; then
 fi
 echo -e "  - npm: ${GREEN}$(npm -v)${NC} (Found)"
 
-# Step 2: Install the CLI globally
-echo -e "\n${BLUE}[2/5] Installing bgustdown CLI globally...${NC}"
-npm install -g bgustdown
+# Steps 2-3: install pinned versions from the manifests shipped with this release.
+# Unpinned `npm install -g` can pull a newer, unverified version at any time.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." &> /dev/null && pwd)"
+CORE_VERSION="$(node -p "require('$REPO_ROOT/package.json').version")"
+MCP_VERSION="$(node -p "require('$REPO_ROOT/mcp/package.json').version")"
 
-# Step 3: Install the MCP server globally
-echo -e "\n${BLUE}[3/5] Installing bgustdown-mcp server globally...${NC}"
-npm install -g bgustdown-mcp
+echo -e "\n${BLUE}[2/5] Installing bgustdown CLI ${CORE_VERSION} globally...${NC}"
+npm install -g "bgustdown@${CORE_VERSION}"
+
+echo -e "\n${BLUE}[3/5] Installing bgustdown-mcp server ${MCP_VERSION} globally...${NC}"
+npm install -g "bgustdown-mcp@${MCP_VERSION}"
 
 # Step 4: Install the agent skill manifest
 echo -e "\n${BLUE}[4/5] Installing agent skill manifest...${NC}"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 SKILL_SOURCE="$SCRIPT_DIR/SKILL.md"
 
 install_skill_dir() {

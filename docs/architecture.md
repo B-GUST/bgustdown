@@ -12,40 +12,42 @@ Este documento describe detalladamente la visión técnica, el modelo conceptual
 
 ```mermaid
 graph TD
-    A[Documento Crudo: PDF, DOCX, XLSX, ODT, CSV] --> B[Segmentador de Formatos]
-    B -->|Excel / ODS| C[Calamine Parser]
-    B -->|Word / ODT| D[Quick-XML Parser]
-    B -->|PDF| E[pdf-extract & lopdf]
-    B -->|CSV| F[Arrow CSV Reader]
-    C --> G[Estructura en Memoria Apache Arrow]
+    A[Documento Crudo: PDF, DOCX, XLSX, ODT, CSV] --> B[Validación de entrada: firma, tamaño y raíz MCP]
+    B -->|Excel / ODS| C[calamine 0.39: MAX_CELLS + cap de hoja]
+    B -->|Word / ODT| D[quick-xml 0.42: XML con Read::take]
+    B -->|PDF| E[lopdf 0.47: descompresión acotada]
+    B -->|CSV| F[csv: delimitador detectado y flexible]
+    C --> G[Tabla Markdown acotada y escapada]
     F --> G
     D --> H[Texto y Contenedor Semántico]
     E --> H
-    G --> I[Limpieza Semántica & Regex Engine]
+    G --> I[DatasetCleaner: limpieza conservadora]
     H --> I
-    I --> J{¿PDF escaneado?}
-    J -->|Sí| K[Marcador BGUST_OCR_REQUIRED → bgustreadimg]
+    I --> J{¿PDF sin capa de texto útil?}
+    J -->|Sí| K[Marcador BGUST_OCR_REQUIRED + texto disponible]
     J -->|No| L[Salida Final: Markdown Limpio]
-    L --> M[Segmentador NLP / Sentence Tokenizer]
-    M --> N[Dataset JSONL / NSP Pairs]
+    K --> L
+    L --> M[spawn_blocking + segmentador NLP]
+    M --> N[Dataset JSONL con source/domain/layout_order]
 ```
 
 ---
 
 ## 🏎️ 2. Componentes Clave
 
-### A. Extracción en Memoria y Alto Rendimiento (Apache Arrow)
-Para hojas de cálculo y datos tabulares estructurados (como archivos Excel y CSV), `bgustdown` evita el parseo secuencial ineficiente de strings. En su lugar:
-* Mapea directamente los datos utilizando vectores de **Apache Arrow** (`arrow-array`, `arrow-schema`).
-* Mantiene los datos en memoria con una disposición orientada a columnas de baja sobrecarga de serialización, facilitando la exportación inmediata hacia dataframes de Python o bases de datos de análisis a alta velocidad.
+### A. Datos tabulares con cotas explícitas
+Para hojas de cálculo y CSV, `bgustdown` convierte las celdas directamente a Markdown:
+* Los límites de filas/celdas se aplican antes de renderizar y las celdas se escapan para no romper la tabla (`|`, saltos de línea).
+* Las fechas de Excel se formatean como ISO; los errores de fórmula se omiten.
+* Se eliminó Apache Arrow: no había consumidor zero-copy y arrastraba nueve crates sin beneficio.
 
 ### B. Delegación de OCR (Ecosistema BGUST)
 Para páginas PDF escaneadas o imágenes incrustadas dentro de los documentos:
-* `bgustdown` **no** ejecuta OCR. Detecta PDFs sin capa de texto (densidad de bloques baja) y devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->`.
+* `bgustdown` **no** ejecuta OCR. Detecta PDFs sin capa de texto útil (menos de 20 caracteres extraíbles o texto no decodificable) y devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->` **junto con el texto que sí se pudo extraer**.
 * El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (preprocesamiento Sauvola + inferencia ONNX local), también del ecosistema BGUST / bgustforge.
 
 ### C. Limpieza Semántica (`DatasetCleaner`)
-Al convertir a Markdown, los extractores crudos suelen arrastrar ruido estructurado (encabezados repetitivos, pies de página, saltos de página huérfanos). El motor incluye un procesador determinista basado en autómatas de expresiones regulares optimizadas que:
-* Detecta y remueve metadatos irrelevantes.
-* Repara palabras cortadas por guiones al final de línea (`hyphenation repair`).
-* Mantiene la jerarquía estructural (`#`, `##`, listas, tablas formateadas) para que sea óptima al indexarse en bases de datos vectoriales.
+Al convertir a Markdown, los extractores crudos suelen arrastrar ruido estructurado (encabezados repetitivos, pies de página, saltos de página huérfanos). El procesador determinista:
+* Colapsa saltos de línea múltiples y elimina líneas que son solo `Página N de M`.
+* Nunca toca tablas Markdown ni bloques de código, para no corromper datos.
+* Mantiene la jerarquía estructural (`#`, `##`, listas) para su indexación en bases de datos vectoriales.

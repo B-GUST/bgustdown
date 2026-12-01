@@ -20,21 +20,19 @@ El proyecto está diseñado bajo una arquitectura de **compilación dual** que s
 
 ### A. Canal Rust (Crates.io) 🦀
 *   **Destino:** Consumidores de Rust que importan `bgustdown` como biblioteca nativa.
-*   **Tipo de compilación:** Estática (`rlib`).
-*   **Manifiesto de Publicación:** `docs/crates/Cargo.toml` (relativo a la raíz del repositorio).
-    > [!NOTE]
-    > Este manifiesto excluye de forma estricta las dependencias de bindings dynamic (`cdylib` nativas de NAPI) y los bloques de workspaces para garantizar que se compile de forma aislada y ligera en crates.io.
+*   **Tipo de compilación:** `rlib` + `cdylib` (el `cdylib` lo usa NAPI-RS).
+*   **Manifiesto de Publicación:** `Cargo.toml` en la raíz. Es la única fuente de verdad; ya no existen copias en `docs/crates/`.
 
 ### B. Canal Node.js (NPM) 🟢
 *   **Destino:** Desarrolladores de Node.js y ejecución en CLI.
 *   **Tipo de compilación:** Dinámica (`cdylib` + NAPI-RS bindings).
-*   **Manifiesto de Publicación:** `package.json` en la raíz (ver también `docs/npm/package.json`).
-*   **Dependencias de plataforma:** Las librerías de plataforma (`optionalDependencies`) deben coincidir exactamente en versión con el paquete core para evitar incompatibilidades binarias y fallos del ABI al cargar la extensión nativa `.node`.
+*   **Manifiesto de Publicación:** `package.json` en la raíz. Es la única fuente de verdad; ya no existen copias en `docs/npm/`.
+*   **Dependencias de plataforma:** Las librerías de plataforma (`optionalDependencies`) deben coincidir exactamente en versión con el paquete core para evitar incompatibilidades binarias y fallos del ABI al cargar la extensión nativa `.node`. La matriz incluye darwin-arm64, linux-arm64 y variantes musl.
 
 ### C. Canal MCP Server 🤖
 *   **Destino:** Agentes de IA que consumen herramientas vía Model Context Protocol.
-*   **Paquete:** `bgustdown-mcp` (directorio `mcp/`).
-*   **Versionado:** Debe publicarse en npm con la misma versión que el core (`0.2.1`).
+*   **Paquete:** `bgustdown-mcp` (directorio `mcp/`), con manifiesto propio en `mcp/package.json`.
+*   **Versionado:** El servidor lee su versión desde ese manifiesto; mantenerlo alineado con el release del core.
 
 ---
 
@@ -43,13 +41,12 @@ El proyecto está diseñado bajo una arquitectura de **compilación dual** que s
 Sigue esta lista de verificación rigurosa para realizar un nuevo despliegue de versión (ejemplo para versión `0.2.1`):
 
 ### Paso 1: Sincronización de Versión en Manifiestos
-Asegúrate de que la versión esté configurada uniformemente en todos los archivos de configuración:
-1.  **Cargo.toml principal:** `Cargo.toml` (raíz) -> `version = "0.2.1"`
-2.  **Cargo.toml de Crates:** `docs/crates/Cargo.toml` -> `version = "0.2.1"`
-3.  **package.json principal:** `package.json` (raíz) -> `"version": "0.2.1"`
-4.  **package.json de NPM:** `docs/npm/package.json` -> `"version": "0.2.1"`
-5.  **Optional Dependencies:** En `package.json` (raíz), actualiza los paquetes binarios específicos de plataforma a `"0.2.1"`.
-6.  **MCP Server:** `mcp/package.json` -> `"version": "0.2.1"`
+Solo hay tres manifiestos que pueden llevar versión:
+1.  **Cargo.toml:** `Cargo.toml` (raíz) -> `version = "0.2.1"`
+2.  **package.json:** `package.json` (raíz) -> `"version": "0.2.1"`, incluidas las `optionalDependencies` de plataforma.
+3.  **MCP Server:** `mcp/package.json` -> `"version": "0.3.0"` (el servidor anuncia este valor en `tools/list`).
+
+Los lockfiles (`Cargo.lock`, `package-lock.json`, `mcp/package-lock.json`) se versionan y deben regenerarse en el mismo commit.
 
 ### Paso 2: Validación Local (Release Gate)
 Antes de publicar, ejecuta el **gate de verificación** que compila, prueba y audita el contenido de los paquetes de distribución (npm y cargo):

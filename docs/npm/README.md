@@ -7,7 +7,7 @@
 ## Key Features
 
 - **⚡ Blazing Fast:** Powered by a native Rust engine for real parallel processing.
-- **📊 Industrial Data Handling:** Native **Apache Arrow** integration for tabular data (XLSX, CSV), ensuring memory efficiency.
+- **📊 Bounded tabular handling:** XLSX/CSV cells are capped and escaped before rendering as Markdown, with ISO date formatting.
 - **🧠 Semantic Intelligence:** Built-in semantic cleaning to remove noise like page numbers, headers, and footers.
 - **🎯 NLP Optimized:** specialized sentence segmentation with context preservation, ideal for BERT/BETO fine-tuning.
 - **📦 Zero-Dependency Runtime:** Just `npm install`. No Python required.

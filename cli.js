@@ -21,7 +21,7 @@ async function main() {
   } else if (command === 'prepare') {
     const filePath = path.resolve(args[0]);
     const md = await client.convert(filePath);
-    const sentences = client.prepareTrainingData(md, 'cli_source', 'cli_domain');
+    const sentences = await client.prepareTrainingData(md);
     console.log(JSON.stringify(sentences, null, 2));
   } else {
     console.log('Usage: bgustdown [convert|prepare] <file_path>');
