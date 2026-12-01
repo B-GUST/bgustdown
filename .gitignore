@@ -1,6 +1,8 @@
 # GCC & Agent Internal Memory
 .GCC/
 **/.GCC/
+.aiyoucli/
+**/.aiyoucli/
 gcc/
 **/gcc/
 .antigravitycli/
