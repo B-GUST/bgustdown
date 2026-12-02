@@ -58,33 +58,21 @@ jobs:
         run: npm test
 
   node-linux-musl:
-    name: Linux x64 musl / Node 22 (Alpine)
+    name: Linux x64 musl / Node (Alpine)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-unknown-linux-musl
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: x86_64-unknown-linux-musl
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Install musl tools
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - name: Install dependencies
-        run: npm ci --ignore-scripts --omit=optional
-      - name: Build musl binding and sandbox worker
-        env:
-          CC_x86_64_unknown_linux_musl: musl-gcc
-          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+      - name: Build and smoke test musl in Alpine
         run: |
           set -euo pipefail
-          npx napi build --platform --release --target x86_64-unknown-linux-musl
-          node scripts/harden_napi_index.mjs
-          cargo build --release --bin bgustdown-worker --target x86_64-unknown-linux-musl
-          node scripts/copy_worker.mjs release x86_64-unknown-linux-musl
-      - name: Run smoke test in Alpine (musl)
-        run: docker run --rm -v "$PWD:/work" -w /work node:22-alpine node scripts/smoke.mjs
+          docker run --rm -v "$PWD:/work" -w /work rust:1-alpine sh -eu -c '
+            apk add --no-cache bash nodejs npm musl-dev gcc
+            cp -a /work /tmp/build
+            cd /tmp/build
+            npm ci --ignore-scripts --omit=optional
+            npx napi build --platform --release --target x86_64-unknown-linux-musl
+            node scripts/harden_napi_index.mjs
+            cargo build --release --bin bgustdown-worker --target x86_64-unknown-linux-musl
+            node scripts/copy_worker.mjs release x86_64-unknown-linux-musl
+            node scripts/smoke.mjs
+          '
