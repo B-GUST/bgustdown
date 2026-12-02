@@ -108,6 +108,28 @@ const listing = await request('tools/list', {});
 const names = (listing.result?.tools ?? []).map((tool) => tool.name);
 check('export_dataset_jsonl está expuesto', names.includes('export_dataset_jsonl'));
 
+const nlp = await callTool('prepare_nlp_data', {
+  text: 'Primera oración válida para pruebas. Segunda oración completa del documento.'
+});
+check(
+  'prepare_nlp_data segmenta texto',
+  !nlp.isError && String(nlp.content?.[0]?.text).includes('Primera oración'),
+  JSON.stringify(nlp).slice(0, 200)
+);
+
+const jsonl = await callTool('export_dataset_jsonl', {
+  text: 'Primera oración válida para pruebas. Segunda oración completa del documento.',
+  source: 'sandbox-test',
+  domain: 'qa'
+});
+check(
+  'export_dataset_jsonl ejecuta y conserva metadata',
+  !jsonl.isError &&
+    String(jsonl.content?.[0]?.text).includes('"source":"sandbox-test"') &&
+    String(jsonl.content?.[0]?.text).includes('"domain":"qa"'),
+  JSON.stringify(jsonl).slice(0, 200)
+);
+
 child.kill();
 
 if (failures.length) {

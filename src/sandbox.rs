@@ -22,7 +22,18 @@ use std::time::{Duration, Instant};
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_OUTPUT_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_STDERR_BYTES: u64 = 8 * 1024;
-const MAX_WORKER_ADDRESS_SPACE: u64 = 512 * 1024 * 1024;
+const DEFAULT_WORKER_MEMORY_MB: u64 = 512;
+const MIN_WORKER_MEMORY_MB: u64 = 128;
+const MAX_WORKER_MEMORY_MB: u64 = 4096;
+
+fn worker_memory_limit_bytes() -> u64 {
+    let megabytes = std::env::var("BGUSTDOWN_WORKER_MEMORY_MB")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(|value| value.clamp(MIN_WORKER_MEMORY_MB, MAX_WORKER_MEMORY_MB))
+        .unwrap_or(DEFAULT_WORKER_MEMORY_MB);
+    megabytes * 1024 * 1024
+}
 
 pub(crate) fn worker_filename() -> String {
     let mut name = format!(
@@ -103,11 +114,12 @@ fn spawn_confined(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
+    let memory_limit = worker_memory_limit_bytes();
     unsafe {
-        command.pre_exec(|| {
+        command.pre_exec(move || {
             let limit = libc::rlimit {
-                rlim_cur: MAX_WORKER_ADDRESS_SPACE,
-                rlim_max: MAX_WORKER_ADDRESS_SPACE,
+                rlim_cur: memory_limit,
+                rlim_max: memory_limit,
             };
             if libc::setrlimit(libc::RLIMIT_AS, &limit) != 0 {
                 return Err(std::io::Error::last_os_error());
@@ -149,7 +161,7 @@ impl JobHandle {
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
         info.BasicLimitInformation.LimitFlags =
             JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PROCESS_MEMORY;
-        info.ProcessMemoryLimit = MAX_WORKER_ADDRESS_SPACE as usize;
+        info.ProcessMemoryLimit = worker_memory_limit_bytes() as usize;
 
         let ok = unsafe {
             SetInformationJobObject(

@@ -36,8 +36,8 @@
 *   **Soporte NAPI-RS Nativo:**
     *   Bindings compilados en Rust cargados directamente por Node.js mediante NAPI-RS; el trabajo de parseo se ejecuta en `spawn_blocking` con concurrencia limitada para no bloquear el event loop.
 *   **Sandbox de conversión:**
-    *   Cada documento se procesa en un worker `bgustdown-worker-<os>-<arch>` con límite de memoria (`RLIMIT_AS`/Job Objects), timeout y salida acotada. Si el worker no está disponible, la conversión falla cerrado en lugar de parsear en el proceso de Node. `BGUSTDOWN_ALLOW_IN_PROCESS=1` es solo para desarrollo.
-    *   Los workers se distribuyen en los paquetes opcionales de plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-darwin-arm64`, etc.), igual que el binding `.node`.
+    *   Cada documento se procesa en un worker `bgustdown-worker-<os>-<arch>` con límite de memoria (`RLIMIT_AS`, 512 MB por defecto, configurable con `BGUSTDOWN_WORKER_MEMORY_MB`), timeout y salida acotada. Si el worker no está disponible, la conversión falla cerrado en lugar de parsear en el proceso de Node. `BGUSTDOWN_ALLOW_IN_PROCESS=1` es solo para desarrollo.
+    *   Los workers se distribuyen en los paquetes opcionales de plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-linux-x64-musl`), igual que el binding `.node`.
 
 ---
 
@@ -78,7 +78,9 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
     ```bash
     npm install -g bgustdown
     ```
-*   **Plataformas precompiladas:** Linux x64 (glibc y musl), macOS x64/arm64 y Windows x64. En otras plataformas, compila localmente con `npm run build` y define `BGUSTDOWN_WORKER_PATH` si el worker queda fuera del paquete.
+*   **Plataformas soportadas:**
+    *   **Linux x64 (`glibc` y `musl`):** soporte oficial con binarios precompilados (`bgustdown-linux-x64-gnu`, `bgustdown-linux-x64-musl`).
+    *   **macOS (Intel / Apple Silicon) y Windows x64:** *Coming soon* (soporte precompilado planificado; por ahora requieren compilación local desde el código fuente si se prueban de forma experimental).
 *   Ver detalles de publicación en: [docs/npm/README.md](./docs/npm/README.md).
 
 ### 3. Canal MCP Server 🤖

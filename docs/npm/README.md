@@ -18,6 +18,15 @@
 npm install bgustdown
 ```
 
+### Supported Platforms
+
+| Platform | Status | Prebuilt Package |
+| :--- | :--- | :--- |
+| Linux x64 (`glibc`) | Supported | `bgustdown-linux-x64-gnu` |
+| Linux x64 (`musl` / Alpine) | Supported | `bgustdown-linux-x64-musl` |
+| macOS (`x64` / `arm64`) | Coming soon | — |
+| Windows (`x64`) | Coming soon | — |
+
 ## Quick Start
 
 ### Library Usage (Markdown Conversion)

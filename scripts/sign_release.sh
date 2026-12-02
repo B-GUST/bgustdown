@@ -34,7 +34,12 @@ if ! command -v ssh-keygen >/dev/null 2>&1; then
 fi
 
 shopt -s nullglob
-ARTIFACTS=(*.node bgustdown-worker-*)
+PLATFORM_NODES=(npm/*/*.node)
+if [ "${#PLATFORM_NODES[@]}" -gt 0 ]; then
+  ARTIFACTS=(npm/*/*.node npm/*/bgustdown-worker-*)
+else
+  ARTIFACTS=(*.node bgustdown-worker-*)
+fi
 if [ "${#ARTIFACTS[@]}" -eq 0 ]; then
   echo "ERROR: no hay artefactos .node ni workers para firmar." >&2
   exit 1

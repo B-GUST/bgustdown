@@ -25,10 +25,7 @@
       "defaults": false,
       "additional": [
         "x86_64-unknown-linux-gnu",
-        "x86_64-unknown-linux-musl",
-        "x86_64-apple-darwin",
-        "aarch64-apple-darwin",
-        "x86_64-pc-windows-msvc"
+        "x86_64-unknown-linux-musl"
       ]
     }
   },
@@ -40,24 +37,20 @@
     "build:worker:debug": "cargo build --bin bgustdown-worker && node scripts/copy_worker.mjs debug",
     "mcp": "node mcp/src/index.js",
     "prepublishOnly": "napi prepublish -t npm --skip-gh-release",
-    "test": "vitest run --passWithNoTests",
+    "test": "node scripts/smoke.mjs && npm --prefix mcp test",
     "verify": "bash scripts/verify_release.sh",
     "sign": "bash scripts/sign_release.sh",
     "verify:signature": "bash scripts/verify_signature.sh",
     "version": "napi version"
   },
   "devDependencies": {
-    "@napi-rs/cli": "^2.18.4",
-    "vitest": "^1.6.0"
+    "@napi-rs/cli": "^2.18.4"
   },
   "engines": {
     "node": ">=18"
   },
   "license": "BUSL-1.1",
   "optionalDependencies": {
-    "bgustdown-win32-x64-msvc": "0.2.1",
-    "bgustdown-darwin-x64": "0.2.1",
-    "bgustdown-darwin-arm64": "0.2.1",
     "bgustdown-linux-x64-gnu": "0.2.1",
     "bgustdown-linux-x64-musl": "0.2.1"
   }

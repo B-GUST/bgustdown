@@ -117,18 +117,25 @@ for (const entry of readdirSync(npmDir, { withFileTypes: true })) {
   }
 }
 
-// El gate de `npm pack` exige un worker en el paquete raíz. Se usa uno de
-// respaldo; `bootstrap.js` prefiere siempre el worker del paquete de
-// plataforma, así que este archivo solo cubre builds locales y fallbacks.
+// El gate de `npm pack` exige un worker en el paquete raíz y `smoke.mjs`
+// necesita el binding `.node` del host para probar el paquete en el job de
+// publicación. `bootstrap.js` prefiere siempre el worker del paquete de
+// plataforma, así que los archivos de la raíz solo cubren builds locales,
+// smoke tests y fallbacks.
 if (!readdirSync('.').some((entry) => entry.startsWith('bgustdown-worker-'))) {
   const fallback =
     findWorker('bgustdown-worker-linux-x86_64', 'linux-x64-gnu') ||
-    findWorker('bgustdown-worker-macos-aarch64', 'darwin-arm64') ||
-    findWorker('bgustdown-worker-windows-x86_64.exe', 'win32-x64-msvc');
+    findWorker('bgustdown-worker-linux-x86_64', 'linux-x64-musl');
   if (fallback) {
     copyFileSync(fallback, basename(fallback));
     console.log(`  raíz: ${basename(fallback)} (respaldo)`);
   }
+}
+
+const hostBinding = join(npmDir, 'linux-x64-gnu', 'bgustdown.linux-x64-gnu.node');
+if (!existsSync('bgustdown.linux-x64-gnu.node') && existsSync(hostBinding)) {
+  copyFileSync(hostBinding, 'bgustdown.linux-x64-gnu.node');
+  console.log('  raíz: bgustdown.linux-x64-gnu.node (para smoke test)');
 }
 
 if (copiedTotal === 0) {

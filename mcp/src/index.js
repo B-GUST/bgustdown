@@ -10,13 +10,23 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 
-let bgustdown;
-try {
-  bgustdown = require('bgustdown');
-} catch {
-  bgustdown = require('../../bootstrap.js');
+function loadCore() {
+  const localManifest = path.join(__dirname, '..', '..', 'package.json');
+  const localBootstrap = path.join(__dirname, '..', '..', 'bootstrap.js');
+  if (fs.existsSync(localManifest) && fs.existsSync(localBootstrap)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(localManifest, 'utf8'));
+      if (manifest.name === 'bgustdown') {
+        return require(localBootstrap);
+      }
+    } catch {
+      // Continuar con resolución estándar de paquetes si el manifiesto no es legible.
+    }
+  }
+  return require('bgustdown');
 }
-const { convertFile, Bgustdown } = bgustdown;
+
+const { convertFile, Bgustdown } = loadCore();
 
 const OCR_REQUIRED_MARKER = 'BGUST_OCR_REQUIRED';
 const SERVER_NAME = 'bgustdown';
@@ -268,7 +278,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const source = (args && args.source) || '';
         const domain = (args && args.domain) || '';
         const client = new Bgustdown();
-        const jsonl = await client.export_dataset_jsonl(text, source, domain);
+        const jsonl = await client.exportDatasetJsonl(text, source, domain);
         return textResult(jsonl.trim());
       }
 

@@ -42,9 +42,10 @@ Para hojas de cálculo y CSV, `bgustdown` convierte las celdas directamente a Ma
 * Las fechas de Excel se formatean como ISO; los errores de fórmula se omiten.
 * Se eliminó Apache Arrow: no había consumidor zero-copy y arrastraba nueve crates sin beneficio.
 
-### B. Delegación de OCR (Ecosistema BGUST)
+### B. Delegación de OCR y fuentes CID (Ecosistema BGUST)
 Para páginas PDF escaneadas o imágenes incrustadas dentro de los documentos:
-* `bgustdown` **no** ejecuta OCR. Detecta PDFs sin capa de texto útil (menos de 20 caracteres extraíbles o texto no decodificable) y devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->` **junto con el texto que sí se pudo extraer**.
+* `bgustdown` **no** ejecuta OCR. Detecta PDFs sin capa de texto útil (menos de 20 caracteres extraíbles) y devuelve el marcador `<!-- BGUST_OCR_REQUIRED -->` **junto con el texto que sí se pudo extraer**.
+* **Limitación conocida (PDFs con fuentes CID/Type0 sin mapa `ToUnicode`):** el extractor nativo todavía no decodifica mapas CMap complejos; cuando detecta una proporción alta de caracteres de reemplazo (`\u{FFFD}`), devuelve un error explícito en lugar de emitir texto corrupto silenciosamente (en esos casos conviene renderizar y delegar a OCR).
 * El OCR lo ejecuta el servicio independiente **`bgustreadimg`** (preprocesamiento Sauvola + inferencia ONNX local), también del ecosistema BGUST / bgustforge.
 
 ### C. Limpieza Semántica (`DatasetCleaner`)
@@ -55,9 +56,9 @@ Al convertir a Markdown, los extractores crudos suelen arrastrar ruido estructur
 
 ### D. Sandbox de conversión y aislamiento de fallos nativos
 Los límites de entrada acotan memoria, pero un fallo de asignación en Rust aborta el proceso y no se puede capturar con `catch_unwind`. Por eso el binding NAPI no parsea en el proceso de Node:
-* `bootstrap.js` resuelve `bgustdown-worker-<os>-<arch>` desde el paquete opcional de la plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-darwin-arm64`, etc.) o desde la raíz en builds locales.
+* `bootstrap.js` resuelve `bgustdown-worker-<os>-<arch>` desde el paquete opcional de la plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-linux-x64-musl`; macOS y Windows: *Coming soon*) o desde la raíz en builds locales.
 * El worker es un binario Rust independiente que comparte `src/engine/` con la librería, sin enlazar símbolos `napi_*`.
-* En Unix se aplica `RLIMIT_AS` y se crea un grupo de procesos; en Windows se usa un Job Object con `KILL_ON_JOB_CLOSE` y límite de memoria. El timeout y el tamaño de stdout/stderr están acotados.
+* En Linux/Unix se aplica `RLIMIT_AS` (512 MB por defecto, ajustable entre 128 y 4096 MB vía `BGUSTDOWN_WORKER_MEMORY_MB`) y se crea un grupo de procesos para matar descendientes en caso de timeout; el timeout y el tamaño de stdout/stderr están acotados.
 * Si el worker no está disponible, la conversión **falla cerrado**. `BGUSTDOWN_ALLOW_IN_PROCESS=1` existe solo para desarrollo y nunca debe usarse en producción.
 * Los ZIP de Office se validan antes de recorrerlos: máximo de entradas y suma declarada de bytes descomprimidos, además del `Read::take` por entrada.
 * El documento se abre **una sola vez** con `O_NOFOLLOW` (Unix) o `FILE_FLAG_OPEN_REPARSE_POINT` (Windows) y todas las comprobaciones se hacen sobre ese descriptor. Así se elimina la ventana TOCTOU entre validar la ruta y abrirla después, y los conversores reciben el mismo `File` que se validó.

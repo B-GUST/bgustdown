@@ -10,7 +10,7 @@ Esta guía está destinada a desarrolladores que deseen compilar, depurar, ejecu
 Asegúrate de contar con las siguientes herramientas en tu sistema operativo:
 * **Compilador C / GCC:** Necesario para compilar dependencias nativas de bajo nivel.
 * **Rust & Cargo (v1.75+):** Cadena de herramientas nativa para el motor en Rust.
-* **Node.js (v16+) y npm:** Para la construcción de bindings.
+* **Node.js (v18+) y npm:** Para la construcción de bindings.
 
 ---
 

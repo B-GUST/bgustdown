@@ -27,7 +27,7 @@ El proyecto está diseñado bajo una arquitectura de **compilación dual** que s
 *   **Destino:** Desarrolladores de Node.js y ejecución en CLI.
 *   **Tipo de compilación:** Dinámica (`cdylib` + NAPI-RS bindings).
 *   **Manifiesto de Publicación:** `package.json` en la raíz. Es la única fuente de verdad; ya no existen copias en `docs/npm/`.
-*   **Dependencias de plataforma:** Las librerías de plataforma (`optionalDependencies`) deben coincidir exactamente en versión con el paquete core para evitar incompatibilidades binarias y fallos del ABI al cargar la extensión nativa `.node`. La matriz incluye darwin-arm64, linux-arm64 y variantes musl.
+*   **Dependencias de plataforma:** Las librerías de plataforma (`optionalDependencies`) deben coincidir exactamente en versión con el paquete core para evitar incompatibilidades binarias y fallos del ABI al cargar la extensión nativa `.node`. Actualmente el soporte precompilado cubre **Linux x64 (`linux-x64-gnu` y `linux-x64-musl`)**; **macOS y Windows** están marcados como *Coming soon*.
 
 ### C. Canal MCP Server 🤖
 *   **Destino:** Agentes de IA que consumen herramientas vía Model Context Protocol.
@@ -58,7 +58,7 @@ export BGUSTDOWN_REQUIRE_SIGNATURE=1
 npm run verify
 ```
 
-`scripts/verify_release.sh` genera `SHA256SUMS` **antes** de `npm pack` y firma los artefactos de la raíz (todos los `.node` y el worker de respaldo). `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` se publican como **assets del GitHub Release**, no dentro del tarball npm: los paquetes de plataforma se verifican con la integridad y la procedencia de npm. Si `BGUSTDOWN_REQUIRE_SIGNATURE=1` y no hay `SHA256SUMS.sig`/`allowed_signers`, el gate falla.
+`scripts/verify_release.sh` genera `SHA256SUMS` **antes** de `npm pack`. En CI (cuando existen los paquetes en `npm/*/*.node`) firma todos los binarios `.node` y workers de `linux-x64-gnu` y `linux-x64-musl`; en builds locales firma los artefactos de la raíz. `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` se publican como **assets del GitHub Release**, no dentro del tarball npm: los paquetes de plataforma se verifican además con la integridad y la procedencia de npm. Si `BGUSTDOWN_REQUIRE_SIGNATURE=1` y no hay `SHA256SUMS.sig`/`allowed_signers`, el gate falla.
 
 ### Paso 3: Verificación de Integridad
 *   `git fsck --no-dangling` debe salir limpio.
@@ -78,11 +78,16 @@ cargo publish --allow-dirty
 ```
 
 ### Paso 5: Publicación en NPM
-El release multi-plataforma lo ejecuta `.github/workflows/release.yml` al empujar un tag `v*`:
+El release para **Linux x64 (`gnu` y `musl`)** lo ejecuta `.github/workflows/release.yml` al empujar un tag `v*` (macOS y Windows: *Coming soon*):
 
-1.  La matriz compila el binding y el worker para Linux gnu/musl, macOS x64/arm64 y Windows x64, y sube `bgustdown.<platform>.node` + `bgustdown-worker-*` como artefactos.
-2.  El trabajo de publicación descarga los artefactos, ejecuta `napi create-npm-dir`, `napi artifacts` y `scripts/prepare_npm_packages.mjs`. Este último copia el worker correcto a cada paquete opcional (`npm/<platform>/`) y añade el archivo a su `files`.
-3.  El gate `BGUSTDOWN_SKIP_BUILD=1 BGUSTDOWN_REQUIRE_SIGNATURE=1 scripts/verify_release.sh` verifica, firma y exige `SHA256SUMS.sig`.
+**Secretos requeridos en GitHub (Environment `release`):**
+*   `BGUSTDOWN_SIGNING_KEY_B64`: clave privada SSH Ed25519 codificada en Base64 en una línea (`ssh-keygen -t ed25519 -N "" -C "bgustdown@bgustdown.lat" -f ~/.ssh/bgustdown-release && base64 -w 0 ~/.ssh/bgustdown-release`). Nunca se guarda en Git.
+*   `NPM_TOKEN`: token de publicación de npm.
+
+**Flujo del pipeline:**
+1.  La matriz compila el binding y el worker para `linux-x64-gnu` y `linux-x64-musl` en `ubuntu-latest` (con smoke test nativo para glibc y en contenedor `node:22-alpine` para musl) y sube `bgustdown.<platform>.node` + `bgustdown-worker-*` como artefactos.
+2.  El trabajo de publicación descarga los artefactos, ejecuta `napi create-npm-dir`, `napi artifacts` y `scripts/prepare_npm_packages.mjs`. Este último copia el worker correcto a cada paquete opcional (`npm/<platform>/`), añade el archivo a su `files` y deja una copia de `linux-x64-gnu` en la raíz para las pruebas de smoke/MCP.
+3.  Se ejecutan `npm --prefix mcp test` y el gate `BGUSTDOWN_SKIP_BUILD=1 BGUSTDOWN_REQUIRE_SIGNATURE=1 scripts/verify_release.sh`, que verifica, firma los binarios de `linux-x64-gnu` y `linux-x64-musl` y exige `SHA256SUMS.sig`.
 4.  `npm publish --provenance --access public` publica los paquetes de plataforma (vía `prepublishOnly` → `napi prepublish`) y el paquete core.
 5.  `softprops/action-gh-release` publica `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` como assets del release.
 

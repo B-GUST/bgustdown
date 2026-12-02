@@ -39,7 +39,12 @@ if ! node scripts/smoke.mjs; then FAIL=1; echo "    FAILED"; else echo "    OK";
 
 echo "==> [4/6] Artefactos, hashes y firma"
 shopt -s nullglob
-ARTIFACTS=(*.node bgustdown-worker-*)
+PLATFORM_NODES=(npm/*/*.node)
+if [ "${#PLATFORM_NODES[@]}" -gt 0 ]; then
+  ARTIFACTS=(npm/*/*.node npm/*/bgustdown-worker-*)
+else
+  ARTIFACTS=(*.node bgustdown-worker-*)
+fi
 if [ "${#ARTIFACTS[@]}" -eq 0 ]; then
   echo "    FAILED: no se generó ningún binario .node ni worker"
   FAIL=1

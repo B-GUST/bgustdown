@@ -41,10 +41,11 @@ Este error ocurre cuando Node.js no puede encontrar el binario nativo compilado 
 El binding carga correctamente, pero el sandbox no encuentra `bgustdown-worker-<os>-<arch>`. Por diseño la conversión falla cerrado para no parsear documentos no confiables en el proceso de Node.
 
 * **Solución:**
-  * Reinstala el paquete para que npm instale el paquete opcional de tu plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-darwin-arm64`, etc.), que contiene el worker.
+  * Reinstala el paquete para que npm instale el paquete opcional de tu plataforma (`bgustdown-linux-x64-gnu` o `bgustdown-linux-x64-musl`), que contiene el worker.
   * En un checkout local, ejecuta `npm run build:debug` o `npm run build` para compilar y copiar el worker a la raíz.
   * Si usas un worker propio, define `BGUSTDOWN_WORKER_PATH` con la ruta absoluta al binario.
-  * El release oficial precompila Linux x64 (glibc/musl), macOS x64/arm64 y Windows x64. En otras plataformas, compila con `npm run build` y apunta `BGUSTDOWN_WORKER_PATH` al worker generado.
+  * El release oficial precompila **Linux x64 (`glibc` y `musl`)**; **macOS y Windows** están marcados como *Coming soon*. En otras plataformas, compila con `npm run build` y apunta `BGUSTDOWN_WORKER_PATH` al worker generado.
+  * Si un documento legítimo muy grande excede el límite por defecto de memoria del worker (512 MB), puedes ajustarlo de forma acotada con `BGUSTDOWN_WORKER_MEMORY_MB` (entre 128 y 4096 MB).
   * `BGUSTDOWN_ALLOW_IN_PROCESS=1` permite parsear en el proceso principal, pero **solo** debe usarse en desarrollo: reintroduce el riesgo de abortos nativos por OOM.
 
 ---

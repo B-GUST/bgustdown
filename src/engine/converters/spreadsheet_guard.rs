@@ -16,6 +16,7 @@ use crate::engine::limits::{MAX_SHEET_CELLS, MAX_XML_BYTES};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 use quick_xml::XmlVersion;
+use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use zip::ZipArchive;
@@ -305,6 +306,62 @@ fn scan_ods(xml: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Normaliza una ruta de entrada ZIP o Target de `.rels` a minúsculas con `/`.
+fn normalize_ooxml_path(base_dir: &str, raw_target: &str) -> String {
+    let cleaned = raw_target.trim().replace('\\', "/");
+    let combined = if let Some(stripped) = cleaned.strip_prefix('/') {
+        stripped.to_string()
+    } else if base_dir.is_empty() {
+        cleaned
+    } else {
+        format!("{base_dir}/{cleaned}")
+    };
+
+    let mut segments: Vec<&str> = Vec::new();
+    for segment in combined.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop();
+            }
+            part => segments.push(part),
+        }
+    }
+    segments.join("/").to_ascii_lowercase()
+}
+
+/// Extrae los targets de hojas declarados en `xl/_rels/workbook.xml.rels`.
+/// OOXML permite nombrar hojas fuera de `xl/worksheets/sheet*.xml`; resolver
+/// las relaciones impide evadir el preflight renombrando las hojas.
+fn parse_workbook_sheet_targets(rels_xml: &str) -> HashSet<String> {
+    let mut targets = HashSet::new();
+    let mut reader = Reader::from_str(rels_xml);
+    reader.config_mut().trim_text(true);
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(ref element)) | Ok(Event::Empty(ref element)) => {
+                if local_name(element.name().as_ref()) != "Relationship" {
+                    continue;
+                }
+                let rel_type = attribute(element, "Type")
+                    .unwrap_or_default()
+                    .to_ascii_lowercase();
+                if !rel_type.ends_with("/worksheet") {
+                    continue;
+                }
+                if let Some(target) = attribute(element, "Target") {
+                    targets.insert(normalize_ooxml_path("xl", &target));
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+
+    targets
+}
+
 /// Rechaza hojas cuya extensión implícita haría que calamine asignara una
 /// matriz densa desproporcionada. XLS/XLSB son CFB binario y no se pueden
 /// pre-escanear: para esos formatos el límite lo impone el proceso confinado.
@@ -316,14 +373,31 @@ pub fn preflight_spreadsheet(file: &mut File, extension: &str) -> Result<(), Str
             let mut archive = ZipArchive::new(file).map_err(|error| error.to_string())?;
             validate_zip_archive(&mut archive)?;
 
+            let mut rel_targets = HashSet::new();
             for index in 0..archive.len() {
                 let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
                 let name = entry
                     .name()
                     .map_err(|error| format!("nombre de entrada ZIP no válido: {error}"))?
                     .to_string();
-                let lower = name.to_ascii_lowercase();
-                if !lower.starts_with("xl/worksheets/sheet") || !lower.ends_with(".xml") {
+                if normalize_ooxml_path("", &name) == "xl/_rels/workbook.xml.rels" {
+                    let xml = read_limited(&mut entry)?;
+                    rel_targets.extend(parse_workbook_sheet_targets(&xml));
+                    break;
+                }
+            }
+
+            for index in 0..archive.len() {
+                let mut entry = archive.by_index(index).map_err(|error| error.to_string())?;
+                let name = entry
+                    .name()
+                    .map_err(|error| format!("nombre de entrada ZIP no válido: {error}"))?
+                    .to_string();
+                let normalized = normalize_ooxml_path("", &name);
+                let is_worksheet = (normalized.starts_with("xl/worksheets/")
+                    && normalized.ends_with(".xml"))
+                    || rel_targets.contains(&normalized);
+                if !is_worksheet {
                     continue;
                 }
 
@@ -462,5 +536,28 @@ mod tests {
                 .expect_err("debe rechazarse");
         let _ = std::fs::remove_file(path);
         assert!(error.contains("excede") || error.contains("columnas"));
+    }
+
+    #[test]
+    fn preflight_rejects_custom_named_xlsx_worksheet_via_rels() {
+        let path = temp_path("xlsx");
+        write_zip(
+            &path,
+            &[
+                (
+                    "xl/_rels/workbook.xml.rels",
+                    r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="custom/hoja_oculta.xml"/></Relationships>"#,
+                ),
+                (
+                    "xl/custom/hoja_oculta.xml",
+                    r#"<worksheet><dimension ref="A1:XFD1048576"/></worksheet>"#,
+                ),
+            ],
+        );
+        let error =
+            preflight_spreadsheet(&mut std::fs::File::open(&path).expect("abrir zip"), "xlsx")
+                .expect_err("debe rechazarse aunque no se llame sheet*.xml");
+        let _ = std::fs::remove_file(path);
+        assert!(error.contains("celdas"));
     }
 }

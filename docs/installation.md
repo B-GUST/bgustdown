@@ -30,7 +30,9 @@ cargo add bgustdown
 Si estás desarrollando en JavaScript o TypeScript y deseas aprovechar el rendimiento nativo del motor sin dependencias complejas:
 
 ### Requisitos Previos
-* Node.js v16 o superior.
+* Node.js v18 o superior.
+* **Plataformas con binarios precompilados:** Linux x64 (`glibc` y `musl`).
+* **macOS y Windows:** *Coming soon*.
 
 ### Instalación
 Ejecuta el siguiente comando en el directorio de tu proyecto:

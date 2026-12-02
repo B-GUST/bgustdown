@@ -27,15 +27,14 @@ jobs:
       - name: install cargo-audit
         run: cargo install cargo-audit --locked
       - name: audit advisories
-        run: cargo audit --ignore RUSTSEC-2026-0195
+        run: cargo audit
 
-  node:
-    name: Node ${{ matrix.node }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  node-linux-gnu:
+    name: Linux x64 gnu / Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
         node: [18, 20, 22]
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +44,47 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm run build:debug
-      - run: node scripts/smoke.mjs
+      - name: Install dependencies
+        run: |
+          npm ci --ignore-scripts --omit=optional
+          npm --prefix mcp ci --ignore-scripts
+      - name: Audit npm packages
+        run: |
+          npm audit
+          npm --prefix mcp audit --omit=dev
+      - name: Build native binding and sandbox worker
+        run: npm run build:debug
+      - name: Run smoke and MCP sandbox tests
+        run: npm test
+
+  node-linux-musl:
+    name: Linux x64 musl / Node 22 (Alpine)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: x86_64-unknown-linux-musl
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --omit=optional
+      - name: Build musl binding and sandbox worker
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: |
+          set -euo pipefail
+          npx napi build --platform --release --target x86_64-unknown-linux-musl
+          node scripts/harden_napi_index.mjs
+          cargo build --release --bin bgustdown-worker --target x86_64-unknown-linux-musl
+          node scripts/copy_worker.mjs release x86_64-unknown-linux-musl
+      - name: Run smoke test in Alpine (musl)
+        run: docker run --rm -v "$PWD:/work" -w /work node:22-alpine node scripts/smoke.mjs
