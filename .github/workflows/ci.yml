@@ -69,7 +69,7 @@ jobs:
             apk add --no-cache bash nodejs npm musl-dev gcc
             cp -a /work /tmp/build
             cd /tmp/build
-            npm ci --ignore-scripts --omit=optional
+            npm install --ignore-scripts --omit=optional --no-save
             npx napi build --platform --release --target x86_64-unknown-linux-musl
             node scripts/harden_napi_index.mjs
             cargo build --release --bin bgustdown-worker --target x86_64-unknown-linux-musl
