@@ -1,6 +1,7 @@
-use crate::converters::escape_cell;
-use crate::limits::MAX_SHEET_CELLS;
-use calamine::{open_workbook_auto, Data, Reader, Sheets};
+use crate::engine::converters::escape_cell;
+use crate::engine::limits::MAX_SHEET_CELLS;
+use calamine::{Data, Ods, Reader, Sheets, Xls, Xlsb, Xlsx};
+use std::fs::File;
 
 /// Convierte una celda a texto. Las fechas se formatean como ISO en lugar de
 /// exponer el número de serie de Excel, y los errores de fórmula se omiten.
@@ -15,8 +16,23 @@ fn cell_to_string(cell: &Data) -> String {
     }
 }
 
-pub fn convert_excel(path: &str) -> Result<String, String> {
-    let mut workbook: Sheets<_> = open_workbook_auto(path).map_err(|e| e.to_string())?;
+/// Abre el libro con el lector exacto para la extensión ya validada. Evita
+/// `open_workbook_auto_from_rs`, que exige `Clone` y no puede recibir un
+/// `File` abierto una sola vez con `O_NOFOLLOW`.
+fn open_workbook(file: File, extension: &str) -> Result<Sheets<File>, String> {
+    match extension {
+        "xls" => Xls::new(file).map(Sheets::Xls).map_err(|e| e.to_string()),
+        "xlsx" | "xlsm" => Xlsx::new(file).map(Sheets::Xlsx).map_err(|e| e.to_string()),
+        "xlsb" => Xlsb::new(file).map(Sheets::Xlsb).map_err(|e| e.to_string()),
+        "ods" => Ods::new(file).map(Sheets::Ods).map_err(|e| e.to_string()),
+        _ => Err(format!(
+            "extensión de hoja de cálculo no soportada: {extension}"
+        )),
+    }
+}
+
+pub fn convert_excel(file: File, extension: &str) -> Result<String, String> {
+    let mut workbook = open_workbook(file, extension)?;
     let sheet_names = workbook.sheet_names().to_vec();
 
     let mut markdown = String::new();

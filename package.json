@@ -2,32 +2,48 @@
   "name": "bgustdown",
   "version": "0.2.1",
   "description": "High-performance document-to-markdown converter in Rust with NAPI-RS bindings.",
-  "main": "index.js",
+  "main": "bootstrap.js",
   "bin": {
     "bgustdown": "cli.js"
   },
   "files": [
+    "bootstrap.js",
     "index.js",
     "index.d.ts",
     "cli.js",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "bgustdown-worker-*"
   ],
   "types": "index.d.ts",
   "napi": {
     "name": "bgustdown",
     "package": {
       "name": "bgustdown"
+    },
+    "triples": {
+      "defaults": false,
+      "additional": [
+        "x86_64-unknown-linux-gnu",
+        "x86_64-unknown-linux-musl",
+        "x86_64-apple-darwin",
+        "aarch64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ]
     }
   },
   "scripts": {
     "artifacts": "napi artifacts",
-    "build": "napi build --platform --release",
-    "build:debug": "napi build --platform",
+    "build": "napi build --platform --release && node scripts/harden_napi_index.mjs && npm run build:worker:release",
+    "build:debug": "napi build --platform && node scripts/harden_napi_index.mjs && npm run build:worker:debug",
+    "build:worker:release": "cargo build --release --bin bgustdown-worker && node scripts/copy_worker.mjs release",
+    "build:worker:debug": "cargo build --bin bgustdown-worker && node scripts/copy_worker.mjs debug",
     "mcp": "node mcp/src/index.js",
-    "prepublishOnly": "napi prepublish -t npm",
+    "prepublishOnly": "napi prepublish -t npm --skip-gh-release",
     "test": "vitest run --passWithNoTests",
     "verify": "bash scripts/verify_release.sh",
+    "sign": "bash scripts/sign_release.sh",
+    "verify:signature": "bash scripts/verify_signature.sh",
     "version": "napi version"
   },
   "devDependencies": {
@@ -40,22 +56,9 @@
   "license": "BUSL-1.1",
   "optionalDependencies": {
     "bgustdown-win32-x64-msvc": "0.2.1",
-    "bgustdown-win32-arm64-msvc": "0.2.1",
-    "bgustdown-win32-ia32-msvc": "0.2.1",
-    "bgustdown-darwin-universal": "0.2.1",
     "bgustdown-darwin-x64": "0.2.1",
     "bgustdown-darwin-arm64": "0.2.1",
     "bgustdown-linux-x64-gnu": "0.2.1",
-    "bgustdown-linux-x64-musl": "0.2.1",
-    "bgustdown-linux-arm64-gnu": "0.2.1",
-    "bgustdown-linux-arm64-musl": "0.2.1",
-    "bgustdown-linux-arm-gnueabihf": "0.2.1",
-    "bgustdown-linux-arm-musleabihf": "0.2.1",
-    "bgustdown-linux-riscv64-gnu": "0.2.1",
-    "bgustdown-linux-riscv64-musl": "0.2.1",
-    "bgustdown-linux-s390x-gnu": "0.2.1",
-    "bgustdown-freebsd-x64": "0.2.1",
-    "bgustdown-android-arm64": "0.2.1",
-    "bgustdown-android-arm-eabi": "0.2.1"
+    "bgustdown-linux-x64-musl": "0.2.1"
   }
 }

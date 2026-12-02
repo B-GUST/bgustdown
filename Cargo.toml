@@ -16,18 +16,28 @@ exclude = [
   "SKILL.md",
   "CONTRIBUTING.md",
   "CREDITS.md",
+  "bootstrap.js",
   "cli.js",
   "index.js",
   "index.d.ts",
   "package.json",
   "*.node",
+  "bgustdown-worker-*",
   "scripts/",
   "SHA256SUMS",
+  "SHA256SUMS.sig",
+  "allowed_signers",
   ".gitignore"
 ]
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "bgustdown-worker"
+path = "src/bin/bgustdown-worker.rs"
+test = false
+bench = false
 
 [workspace]
 
@@ -42,6 +52,18 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 csv = "1.4"
 regex = "1.13"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+  "Win32_Security",
+] }
 
 [build-dependencies]
 napi-build = "2.0"

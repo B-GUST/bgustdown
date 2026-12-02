@@ -1,18 +1,17 @@
 use napi::{Error, Result, Status};
 use napi_derive::napi;
-use std::path::Path;
 use std::sync::OnceLock;
 
-mod converters;
-mod limits;
-mod text_utils;
+mod engine;
+mod sandbox;
 
-use converters::csv_conv::convert_csv;
-use converters::dataset_builder::{DatasetCleaner, TrainingExample, TrainingMetadata};
-use converters::docx::convert_docx;
-use converters::excel::convert_excel;
-use converters::odt::convert_odt;
-use converters::pdf_conv::convert_pdf;
+use engine::converters::dataset_builder::{
+    export_to_jsonl, DatasetCleaner, TrainingExample, TrainingMetadata,
+};
+use engine::{ensure_text_within_limit as ensure_text_size, text_utils};
+
+/// Se reexporta para consumidores Rust y para las pruebas del contrato.
+pub use engine::convert_document;
 
 /// Conversiones simultáneas máximas. Cada una reserva memoria proporcional al
 /// documento, así que el límite acota el pico agregado.
@@ -45,124 +44,21 @@ where
     })
 }
 
-fn ensure_file_within_limit(path: &Path) -> Result<()> {
-    let metadata = std::fs::metadata(path).map_err(|e| {
-        Error::new(
-            Status::InvalidArg,
-            format!("no se puede leer {}: {e}", path.display()),
-        )
-    })?;
-
-    if !metadata.is_file() {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!("{} no es un archivo regular", path.display()),
-        ));
-    }
-
-    if metadata.len() > limits::MAX_DOCUMENT_BYTES {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!(
-                "archivo demasiado grande: {} bytes (máximo {})",
-                metadata.len(),
-                limits::MAX_DOCUMENT_BYTES
-            ),
-        ));
-    }
-
-    Ok(())
-}
-
-/// Valida que el contenido coincida con la extensión para no enviar un archivo
-/// al parser equivocado.
-fn validate_signature(path: &Path, extension: &str) -> Result<()> {
-    use std::io::Read;
-
-    let mut file = std::fs::File::open(path).map_err(|e| {
-        Error::new(
-            Status::InvalidArg,
-            format!("no se puede abrir el archivo: {e}"),
-        )
-    })?;
-    let mut buffer = [0u8; 1024];
-    let read = file.read(&mut buffer).map_err(|e| {
-        Error::new(
-            Status::InvalidArg,
-            format!("no se puede leer el archivo: {e}"),
-        )
-    })?;
-    let signature = &buffer[..read];
-
-    let is_zip = signature.starts_with(b"PK\x03\x04") || signature.starts_with(b"PK\x05\x06");
-    let is_cfb = signature.starts_with(&[0xD0, 0xCF, 0x11, 0xE0]);
-    let is_pdf = signature.windows(5).any(|window| window == b"%PDF-");
-
-    let valid = match extension {
-        "pdf" => is_pdf,
-        "docx" | "odt" | "xlsx" | "xlsm" | "xlsb" | "ods" => is_zip,
-        "xls" => is_cfb,
-        _ => true,
-    };
-
-    if valid {
-        Ok(())
-    } else {
-        Err(Error::new(
-            Status::InvalidArg,
-            format!("el contenido del archivo no coincide con la extensión .{extension}"),
-        ))
-    }
-}
-
-/// Contrato único de conversión: validación de entrada, parseo y limpieza.
-fn convert_path(path: &str) -> Result<String> {
-    let path_obj = Path::new(path);
-    ensure_file_within_limit(path_obj)?;
-
-    let extension = path_obj
-        .extension()
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-
-    validate_signature(path_obj, &extension)?;
-
-    let raw_markdown = match extension.as_str() {
-        "docx" => convert_docx(path),
-        "odt" => convert_odt(path),
-        "xlsx" | "xls" | "xlsm" | "xlsb" | "ods" => convert_excel(path),
-        "csv" => convert_csv(path),
-        "pdf" => convert_pdf(path),
-        _ => {
-            return Err(Error::new(
-                Status::InvalidArg,
-                format!("extensión de archivo no soportada: {extension}"),
-            ))
-        }
-    }
-    .map_err(|e| Error::new(Status::GenericFailure, e))?;
-
-    Ok(DatasetCleaner::clean(&raw_markdown))
-}
-
 fn ensure_text_within_limit(text: &str) -> Result<()> {
-    if text.len() > limits::MAX_TRAINING_TEXT_BYTES {
-        return Err(Error::new(
-            Status::InvalidArg,
-            format!(
-                "texto demasiado grande: {} bytes (máximo {})",
-                text.len(),
-                limits::MAX_TRAINING_TEXT_BYTES
-            ),
-        ));
-    }
-    Ok(())
+    ensure_text_size(text).map_err(|error| Error::new(Status::InvalidArg, error))
+}
+
+/// Punto de entrada usado por los bindings: delega en un proceso con
+/// `RLIMIT_AS` y timeout cuando el worker de la plataforma está disponible.
+fn convert_confined(path: &str) -> std::result::Result<String, String> {
+    sandbox::convert_confined(path)
 }
 
 #[napi]
 pub async fn convert_file(path: String) -> Result<String> {
-    run_blocking(move || convert_path(&path)).await?
+    run_blocking(move || convert_confined(&path))
+        .await?
+        .map_err(|e| Error::new(Status::GenericFailure, e))
 }
 
 #[napi]
@@ -218,8 +114,7 @@ impl Bgustdown {
                 })
                 .collect();
 
-            converters::dataset_builder::export_to_jsonl(&examples)
-                .map_err(|e| Error::new(Status::GenericFailure, e))
+            export_to_jsonl(&examples).map_err(|e| Error::new(Status::GenericFailure, e))
         })
         .await?
     }
@@ -227,16 +122,21 @@ impl Bgustdown {
 
 #[cfg(test)]
 mod tests {
-    use super::ensure_text_within_limit;
+    use super::{convert_document, ensure_text_within_limit};
 
     #[test]
     fn rejects_oversized_text() {
-        let text = "a".repeat(crate::limits::MAX_TRAINING_TEXT_BYTES + 1);
+        let text = "a".repeat(crate::engine::limits::MAX_TRAINING_TEXT_BYTES + 1);
         assert!(ensure_text_within_limit(&text).is_err());
     }
 
     #[test]
     fn accepts_normal_text() {
         assert!(ensure_text_within_limit("texto normal").is_ok());
+    }
+
+    #[test]
+    fn convert_document_rejects_unsupported_extension() {
+        assert!(convert_document("no-existe.txt").is_err());
     }
 }

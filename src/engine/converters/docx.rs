@@ -1,5 +1,7 @@
-use crate::converters::{read_zip_entry_limited, render_markdown_table};
-use crate::limits::MAX_XML_BYTES;
+use crate::engine::converters::{
+    read_zip_entry_limited, render_markdown_table, validate_zip_archive,
+};
+use crate::engine::limits::MAX_XML_BYTES;
 use quick_xml::escape::unescape;
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
@@ -13,9 +15,9 @@ fn push_text(target: &mut String, raw: &str) {
     }
 }
 
-pub fn convert_docx(path: &str) -> Result<String, String> {
-    let file = File::open(path).map_err(|e| e.to_string())?;
+pub fn convert_docx(file: File) -> Result<String, String> {
     let mut archive = ZipArchive::new(file).map_err(|e| e.to_string())?;
+    validate_zip_archive(&mut archive)?;
     let document_xml = read_zip_entry_limited(&mut archive, "word/document.xml", MAX_XML_BYTES)?;
 
     let mut reader = Reader::from_str(&document_xml);

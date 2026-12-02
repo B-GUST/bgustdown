@@ -51,15 +51,24 @@ Los lockfiles (`Cargo.lock`, `package-lock.json`, `mcp/package-lock.json`) se ve
 ### Paso 2: Validación Local (Release Gate)
 Antes de publicar, ejecuta el **gate de verificación** que compila, prueba y audita el contenido de los paquetes de distribución (npm y cargo):
 ```bash
-# Compila (cargo check + napi build), corre smoke tests, escanea que no
-# se filtren archivos internos en npm pack / cargo package y regenera SHA256SUMS.
+# Compila (cargo check + napi build + worker), corre smoke tests, genera
+# SHA256SUMS, escanea que no se filtren archivos internos y verifica la firma.
+export BGUSTDOWN_SIGNING_KEY=/ruta/segura/bgustdown-release
+export BGUSTDOWN_REQUIRE_SIGNATURE=1
 npm run verify
 ```
+
+`scripts/verify_release.sh` genera `SHA256SUMS` **antes** de `npm pack` y firma los artefactos de la raíz (todos los `.node` y el worker de respaldo). `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` se publican como **assets del GitHub Release**, no dentro del tarball npm: los paquetes de plataforma se verifican con la integridad y la procedencia de npm. Si `BGUSTDOWN_REQUIRE_SIGNATURE=1` y no hay `SHA256SUMS.sig`/`allowed_signers`, el gate falla.
 
 ### Paso 3: Verificación de Integridad
 *   `git fsck --no-dangling` debe salir limpio.
 *   Revisa `git log --show-signature` y el `diff` de los archivos de configuración antes de cada release (los commits pueden estar automatizados por agentes).
-*   El manifiesto `SHA256SUMS` generado por `npm run verify` debe coincidir con el binario `.node` que se publica (verifícalo con `sha256sum -c SHA256SUMS`).
+*   `SHA256SUMS` debe coincidir con todos los `.node` y workers publicados (`sha256sum -c SHA256SUMS`).
+*   La firma SSH debe verificar con el principal y namespace de release:
+    ```bash
+    BGUSTDOWN_ALLOWED_SIGNERS=allowed_signers ./scripts/verify_signature.sh
+    ```
+*   La clave privada **nunca** se versiona. `allowed_signers` (clave pública) se genera a partir de la clave de firma y se publica como asset del release; `SHA256SUMS.sig` también es un artefacto de release.
 
 ### Paso 4: Publicación en Crates.io
 El crate se publica **desde la raíz** (la raíz es la única fuente de verdad; `docs/crates/` es solo referencia documental). El `[package] exclude` impide que se empaqueten archivos internos (docs, mcp, JS, etc.):
@@ -69,18 +78,23 @@ cargo publish --allow-dirty
 ```
 
 ### Paso 5: Publicación en NPM
-1.  Genera los artefactos de compilación nativos para cada plataforma soportada.
-2.  Publica los paquetes de arquitectura y finalmente el paquete core:
+El release multi-plataforma lo ejecuta `.github/workflows/release.yml` al empujar un tag `v*`:
+
+1.  La matriz compila el binding y el worker para Linux gnu/musl, macOS x64/arm64 y Windows x64, y sube `bgustdown.<platform>.node` + `bgustdown-worker-*` como artefactos.
+2.  El trabajo de publicación descarga los artefactos, ejecuta `napi create-npm-dir`, `napi artifacts` y `scripts/prepare_npm_packages.mjs`. Este último copia el worker correcto a cada paquete opcional (`npm/<platform>/`) y añade el archivo a su `files`.
+3.  El gate `BGUSTDOWN_SKIP_BUILD=1 BGUSTDOWN_REQUIRE_SIGNATURE=1 scripts/verify_release.sh` verifica, firma y exige `SHA256SUMS.sig`.
+4.  `npm publish --provenance --access public` publica los paquetes de plataforma (vía `prepublishOnly` → `napi prepublish`) y el paquete core.
+5.  `softprops/action-gh-release` publica `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` como assets del release.
+
+Para un release local de una sola plataforma:
 ```bash
-# Generar los artefactos finales
-napi build --platform --release
-
-# Publicar el paquete core (dispara la verificación de napi-rs)
-npm publish
-
-# Publicar el servidor MCP (mismo número de versión)
-cd mcp && npm publish
+npm run build
+export BGUSTDOWN_SIGNING_KEY=/ruta/segura/bgustdown-release
+export BGUSTDOWN_REQUIRE_SIGNATURE=1
+npm run verify
+npm publish --provenance --access public
 ```
-3.  Verifica que el tarball publicado coincida con `dist.shasum` y la firma npm (`dist.signatures`).
+
+Verifica que el tarball publicado coincida con `dist.shasum`, la firma npm (`dist.signatures`) y la procedencia (`npm audit signatures` o la UI de npm).
 
 > **OCR:** los PDFs escaneados requieren el servicio independiente **`bgustreadimg`**, publicado por separado en el ecosistema BGUST.

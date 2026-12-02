@@ -16,6 +16,18 @@ pub const MAX_XML_BYTES: u64 = 64 * 1024 * 1024;
 /// Celdas máximas por hoja de cálculo.
 pub const MAX_SHEET_CELLS: usize = 2_000_000;
 
+/// Entradas máximas de un ZIP de Office (DOCX/ODT/XLSX).
+///
+/// Un archivo con cientos de miles de entradas puede consumir CPU en el
+/// directorio central aunque cada entrada sea pequeña.
+pub const MAX_ZIP_ENTRIES: usize = 2_048;
+
+/// Suma máxima declarada de bytes descomprimidos de un ZIP de Office.
+///
+/// Es una primera barrera; la lectura real aplica `Read::take` porque el
+/// tamaño declarado en la cabecera puede mentir.
+pub const MAX_ZIP_UNCOMPRESSED_BYTES: u64 = 256 * 1024 * 1024;
+
 /// Filas máximas de un CSV.
 pub const MAX_CSV_ROWS: usize = 500_000;
 

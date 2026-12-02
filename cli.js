@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-const { Bgustdown } = require('./index.js');
+const { Bgustdown } = require('./bootstrap.js');
 const fs = require('fs');
 const path = require('path');
 

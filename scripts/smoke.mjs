@@ -1,10 +1,11 @@
 import { createRequire } from 'module';
-import { writeFileSync, mkdtempSync } from 'fs';
+import { writeFileSync, mkdtempSync, existsSync } from 'fs';
+import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
 const require = createRequire(import.meta.url);
-const { convertFile, Bgustdown } = require('../index.js');
+const { convertFile, Bgustdown } = require('../bootstrap.js');
 
 const failures = [];
 const ok = (msg) => console.log(`  ✔ ${msg}`);
@@ -18,6 +19,31 @@ const csv = join(dir, 'test.csv');
 writeFileSync(csv, 'name,amount\nItem A,120.5\nItem B,800\n');
 
 const client = new Bgustdown();
+
+if (process.env.BGUSTDOWN_WORKER_PATH && existsSync(process.env.BGUSTDOWN_WORKER_PATH)) {
+  ok(`sandbox worker disponible (${process.env.BGUSTDOWN_WORKER_PATH})`);
+} else {
+  fail('sandbox worker no encontrado; el core fallará cerrado');
+}
+
+// Si el worker no está, la conversión debe fallar en vez de parsear en el
+// proceso de Node (riesgo de OOM nativo).
+const missingEnv = { ...process.env, BGUSTDOWN_WORKER_PATH: join(dir, 'missing-worker') };
+delete missingEnv.BGUSTDOWN_ALLOW_IN_PROCESS;
+const failClosed = spawnSync(
+  process.execPath,
+  [
+    '-e',
+    `const { convertFile } = require(${JSON.stringify(join(process.cwd(), 'bootstrap.js'))});
+     convertFile(${JSON.stringify(csv)}).then(
+       () => process.exit(2),
+       (error) => process.exit(/worker de conversión no encontrado/.test(error.message) ? 0 : 3),
+     );`,
+  ],
+  { cwd: dir, env: missingEnv, encoding: 'utf8' },
+);
+if (failClosed.status === 0) ok('sin worker falla cerrado');
+else fail(`fallback inseguro: status ${failClosed.status} ${failClosed.stderr || ''}`);
 
 const md = await convertFile(csv);
 if (md.includes('| name | amount |') && md.includes('Item A')) ok('convert_file (CSV → markdown table)');

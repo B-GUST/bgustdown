@@ -13,10 +13,11 @@ Este documento describe detalladamente la visión técnica, el modelo conceptual
 ```mermaid
 graph TD
     A[Documento Crudo: PDF, DOCX, XLSX, ODT, CSV] --> B[Validación de entrada: firma, tamaño y raíz MCP]
-    B -->|Excel / ODS| C[calamine 0.39: MAX_CELLS + cap de hoja]
-    B -->|Word / ODT| D[quick-xml 0.42: XML con Read::take]
-    B -->|PDF| E[lopdf 0.47: descompresión acotada]
-    B -->|CSV| F[csv: delimitador detectado y flexible]
+    B --> S[Sandbox: bgustdown-worker con RLIMIT_AS/Job Objects, timeout y salida acotada]
+    S -->|Excel / ODS| C[calamine 0.39: preflight XML + MAX_CELLS]
+    S -->|Word / ODT| D[quick-xml 0.42: XML con Read::take y límite de entradas ZIP]
+    S -->|PDF| E[lopdf 0.47: descompresión acotada]
+    S -->|CSV| F[csv: delimitador detectado y flexible]
     C --> G[Tabla Markdown acotada y escapada]
     F --> G
     D --> H[Texto y Contenedor Semántico]
@@ -51,3 +52,12 @@ Al convertir a Markdown, los extractores crudos suelen arrastrar ruido estructur
 * Colapsa saltos de línea múltiples y elimina líneas que son solo `Página N de M`.
 * Nunca toca tablas Markdown ni bloques de código, para no corromper datos.
 * Mantiene la jerarquía estructural (`#`, `##`, listas) para su indexación en bases de datos vectoriales.
+
+### D. Sandbox de conversión y aislamiento de fallos nativos
+Los límites de entrada acotan memoria, pero un fallo de asignación en Rust aborta el proceso y no se puede capturar con `catch_unwind`. Por eso el binding NAPI no parsea en el proceso de Node:
+* `bootstrap.js` resuelve `bgustdown-worker-<os>-<arch>` desde el paquete opcional de la plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-darwin-arm64`, etc.) o desde la raíz en builds locales.
+* El worker es un binario Rust independiente que comparte `src/engine/` con la librería, sin enlazar símbolos `napi_*`.
+* En Unix se aplica `RLIMIT_AS` y se crea un grupo de procesos; en Windows se usa un Job Object con `KILL_ON_JOB_CLOSE` y límite de memoria. El timeout y el tamaño de stdout/stderr están acotados.
+* Si el worker no está disponible, la conversión **falla cerrado**. `BGUSTDOWN_ALLOW_IN_PROCESS=1` existe solo para desarrollo y nunca debe usarse en producción.
+* Los ZIP de Office se validan antes de recorrerlos: máximo de entradas y suma declarada de bytes descomprimidos, además del `Read::take` por entrada.
+* El documento se abre **una sola vez** con `O_NOFOLLOW` (Unix) o `FILE_FLAG_OPEN_REPARSE_POINT` (Windows) y todas las comprobaciones se hacen sobre ese descriptor. Así se elimina la ventana TOCTOU entre validar la ruta y abrirla después, y los conversores reciben el mismo `File` que se validó.

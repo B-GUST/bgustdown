@@ -1,4 +1,4 @@
-use crate::limits::MAX_SENTENCES;
+use crate::engine::limits::MAX_SENTENCES;
 
 /// Segmentación de oraciones basada en puntuación final.
 ///

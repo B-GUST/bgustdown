@@ -37,6 +37,16 @@ Este error ocurre cuando Node.js no puede encontrar el binario nativo compilado 
   * Re-compila el binario localmente corriendo `npm run build` en el directorio del proyecto para regenerar el archivo `.node` correspondiente a tu arquitectura actual.
   * Si estás distribuyendo la aplicación, asegúrate de que el paquete NPM incluya los módulos precompilados opcionales para la plataforma de destino o compila en el entorno de despliegue final.
 
+### B. Error: "worker de conversión no encontrado"
+El binding carga correctamente, pero el sandbox no encuentra `bgustdown-worker-<os>-<arch>`. Por diseño la conversión falla cerrado para no parsear documentos no confiables en el proceso de Node.
+
+* **Solución:**
+  * Reinstala el paquete para que npm instale el paquete opcional de tu plataforma (`bgustdown-linux-x64-gnu`, `bgustdown-darwin-arm64`, etc.), que contiene el worker.
+  * En un checkout local, ejecuta `npm run build:debug` o `npm run build` para compilar y copiar el worker a la raíz.
+  * Si usas un worker propio, define `BGUSTDOWN_WORKER_PATH` con la ruta absoluta al binario.
+  * El release oficial precompila Linux x64 (glibc/musl), macOS x64/arm64 y Windows x64. En otras plataformas, compila con `npm run build` y apunta `BGUSTDOWN_WORKER_PATH` al worker generado.
+  * `BGUSTDOWN_ALLOW_IN_PROCESS=1` permite parsear en el proceso principal, pero **solo** debe usarse en desarrollo: reintroduce el riesgo de abortos nativos por OOM.
+
 ---
 
 ## 🤖 3. OCR de Documentos Escaneados

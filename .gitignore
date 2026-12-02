@@ -36,3 +36,14 @@ models/
 
 # Native NAPI build artifacts (rebuilt at release time)
 *.node
+
+# Sandbox worker binaries (built per platform at release time)
+bgustdown-worker-*
+
+# NAPI-RS generated platform packages and CI artifact staging
+/npm/
+/artifacts/
+
+# Release signing artifacts (generated from the external CI key)
+SHA256SUMS.sig
+allowed_signers

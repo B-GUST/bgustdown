@@ -1,7 +1,8 @@
-use crate::limits::{MAX_EXTRACTED_CHARS, MAX_PAGE_CONTENT_BYTES, MAX_PDF_PAGES};
+use crate::engine::limits::{MAX_EXTRACTED_CHARS, MAX_PAGE_CONTENT_BYTES, MAX_PDF_PAGES};
 use lopdf::content::Content;
 use lopdf::{Document, LoadOptions, Object};
 use std::collections::HashMap;
+use std::fs::File;
 
 pub(crate) const OCR_MARKER: &str = "<!-- BGUST_OCR_REQUIRED -->";
 
@@ -18,12 +19,12 @@ struct TextBlock {
     font_size: f32,
 }
 
-pub fn convert_pdf(path: &str) -> Result<String, String> {
+pub fn convert_pdf(file: File) -> Result<String, String> {
     let options = LoadOptions {
         max_decompressed_size: Some(MAX_PAGE_CONTENT_BYTES),
         ..Default::default()
     };
-    let document = Document::load_with_options(path, options).map_err(|e| e.to_string())?;
+    let document = Document::load_from_with_options(file, options).map_err(|e| e.to_string())?;
 
     let pages = document.get_pages();
     if pages.len() > MAX_PDF_PAGES {

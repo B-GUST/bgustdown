@@ -14,7 +14,7 @@ let bgustdown;
 try {
   bgustdown = require('bgustdown');
 } catch {
-  bgustdown = require('../../index.js');
+  bgustdown = require('../../bootstrap.js');
 }
 const { convertFile, Bgustdown } = bgustdown;
 
@@ -33,11 +33,16 @@ const SERVER_VERSION = require('../package.json').version;
 // no pueda ser un symlink que permita escapar.
 const ROOT = (() => {
   const candidate = path.resolve(process.env.BGUSTDOWN_ROOT || process.cwd());
+  let resolved;
   try {
-    return fs.realpathSync(candidate);
+    resolved = fs.realpathSync(candidate);
   } catch {
-    return candidate;
+    resolved = candidate;
   }
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    throw new Error(`BGUSTDOWN_ROOT debe ser un directorio existente: ${resolved}`);
+  }
+  return resolved;
 })();
 
 const MAX_FILE_BYTES = 128 * 1024 * 1024;
@@ -258,11 +263,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
 
       case 'export_dataset_jsonl': {
-        checkTextSize((args && args.text) || '', 'text');
+        const text = (args && args.text) || '';
+        checkTextSize(text, 'text');
         const source = (args && args.source) || '';
         const domain = (args && args.domain) || '';
         const client = new Bgustdown();
-        const jsonl = await client.export_dataset_jsonl(args.text, source, domain);
+        const jsonl = await client.export_dataset_jsonl(text, source, domain);
         return textResult(jsonl.trim());
       }
 
