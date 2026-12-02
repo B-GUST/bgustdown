@@ -133,6 +133,7 @@ jobs:
       - name: Publish to npm with provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
         run: npm publish --provenance --access public
 
       - name: Upload signed release manifest

@@ -38,13 +38,13 @@ El proyecto está diseñado bajo una arquitectura de **compilación dual** que s
 
 ## 🛠️ 3. Protocolo de Lanzamiento Paso a Paso (Release Pipeline)
 
-Sigue esta lista de verificación rigurosa para realizar un nuevo despliegue de versión (ejemplo para versión `0.2.1`):
+Sigue esta lista de verificación rigurosa para realizar un nuevo despliegue de versión (ejemplo para versión `0.2.2`):
 
 ### Paso 1: Sincronización de Versión en Manifiestos
 Solo hay tres manifiestos que pueden llevar versión:
-1.  **Cargo.toml:** `Cargo.toml` (raíz) -> `version = "0.2.1"`
-2.  **package.json:** `package.json` (raíz) -> `"version": "0.2.1"`, incluidas las `optionalDependencies` de plataforma.
-3.  **MCP Server:** `mcp/package.json` -> `"version": "0.3.0"` (el servidor anuncia este valor en `tools/list`).
+1.  **Cargo.toml:** `Cargo.toml` (raíz) -> `version = "0.2.2"`
+2.  **package.json:** `package.json` (raíz) -> `"version": "0.2.2"`, incluidas las `optionalDependencies` de plataforma.
+3.  **MCP Server:** `mcp/package.json` -> `"version": "0.3.1"` (el servidor anuncia este valor en `tools/list`).
 
 Los lockfiles (`Cargo.lock`, `package-lock.json`, `mcp/package-lock.json`) se versionan y deben regenerarse en el mismo commit.
 

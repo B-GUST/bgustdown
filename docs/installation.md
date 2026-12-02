@@ -15,7 +15,7 @@ Para usar `bgustdown` de forma nativa en una aplicación Rust como una bibliotec
 Añade `bgustdown` directamente a tu archivo `Cargo.toml`:
 ```toml
 [dependencies]
-bgustdown = "0.2.1"
+bgustdown = "0.2.2"
 ```
 
 Alternativamente, ejecuta en tu terminal:

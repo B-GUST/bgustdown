@@ -1,6 +1,6 @@
 {
   "name": "bgustdown-mcp",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "MCP server for bgustdown — high-performance document-to-markdown & NLP dataset engine (BGUST ecosystem).",
   "main": "src/index.js",
   "bin": {

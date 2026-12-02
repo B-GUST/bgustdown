@@ -1,6 +1,6 @@
 {
   "name": "bgustdown",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "High-performance document-to-markdown converter in Rust with NAPI-RS bindings.",
   "main": "bootstrap.js",
   "bin": {
@@ -51,7 +51,7 @@
   },
   "license": "BUSL-1.1",
   "optionalDependencies": {
-    "bgustdown-linux-x64-gnu": "0.2.1",
-    "bgustdown-linux-x64-musl": "0.2.1"
+    "bgustdown-linux-x64-gnu": "0.2.2",
+    "bgustdown-linux-x64-musl": "0.2.2"
   }
 }

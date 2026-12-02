@@ -10,14 +10,14 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bgustdown = "0.2.1"
+bgustdown = "0.2.2"
 ```
 
-## What's New in v0.2.1
+## What's New in v0.2.2
 
-- **OCR decoupled:** Scanned PDFs are detected and marked with `BGUST_OCR_REQUIRED`; OCR is delegated to the independent `bgustreadimg` service (BGUST ecosystem).
-- **Lean dependencies:** Removed unused OCR/tokenizer/image/Arrow dependencies; upgraded `lopdf`, `calamine` and `quick-xml` to versions without known advisories.
-- **Hardened input:** Size caps for XML/ZIP/PDF/text, path sandbox in the MCP wrapper and deterministic cleanup.
+- **Hardened sandbox worker:** Fail-closed child process execution with `RLIMIT_AS` (512 MB default, configurable via `BGUSTDOWN_WORKER_MEMORY_MB`), process-group timeout termination, and bounded output.
+- **TOCTOU-free file open & preflight:** Single-open descriptor validation (`O_NOFOLLOW`), OOXML/ODS sparse-sheet preflight via `workbook.xml.rels`, and ZIP entry/byte caps.
+- **Linux x64 prebuilt packages:** Official `linux-x64-gnu` and `linux-x64-musl` builds (macOS and Windows coming soon), zero Rust/npm advisories.
 
 ## Quick Start
 
