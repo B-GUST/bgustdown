@@ -145,6 +145,19 @@ jobs:
           NPM_CONFIG_PROVENANCE: true
         run: npm publish --provenance --access public
 
+      - name: Publish bgustdown-mcp with provenance (if version not yet published)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
+        run: |
+          set -euo pipefail
+          MCP_VER="$(node -p "require('./mcp/package.json').version")"
+          if npm view "bgustdown-mcp@${MCP_VER}" version >/dev/null 2>&1; then
+            echo "bgustdown-mcp@${MCP_VER} ya está publicado en npm; se omite."
+          else
+            (cd mcp && npm publish --provenance --access public)
+          fi
+
       - name: Upload signed release manifest
         uses: softprops/action-gh-release@v2
         with:

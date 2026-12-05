@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   readFileSync,
@@ -83,11 +84,16 @@ function findWorker(workerName, directory) {
   return null;
 }
 
+const rootManifest = JSON.parse(readFileSync('package.json', 'utf8'));
+
 function updateManifest(directory, copied) {
   const manifestPath = join(npmDir, directory, 'package.json');
   if (!existsSync(manifestPath)) return;
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   manifest.files = Array.from(new Set([...(manifest.files || []), ...copied]));
+  if (rootManifest.repository && !manifest.repository) {
+    manifest.repository = rootManifest.repository;
+  }
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
@@ -107,7 +113,11 @@ for (const entry of readdirSync(npmDir, { withFileTypes: true })) {
       console.warn(`  AVISO: falta ${workerName} para npm/${directory}`);
       continue;
     }
-    copyFileSync(source, join(npmDir, directory, workerName));
+    const destination = join(npmDir, directory, workerName);
+    copyFileSync(source, destination);
+    if (!workerName.endsWith('.exe')) {
+      chmodSync(destination, 0o755);
+    }
     copied.push(workerName);
     copiedTotal += 1;
   }
@@ -127,8 +137,12 @@ if (!readdirSync('.').some((entry) => entry.startsWith('bgustdown-worker-'))) {
     findWorker('bgustdown-worker-linux-x86_64', 'linux-x64-gnu') ||
     findWorker('bgustdown-worker-linux-x86_64', 'linux-x64-musl');
   if (fallback) {
-    copyFileSync(fallback, basename(fallback));
-    console.log(`  raíz: ${basename(fallback)} (respaldo)`);
+    const rootWorker = basename(fallback);
+    copyFileSync(fallback, rootWorker);
+    if (!rootWorker.endsWith('.exe')) {
+      chmodSync(rootWorker, 0o755);
+    }
+    console.log(`  raíz: ${rootWorker} (respaldo)`);
   }
 }
 

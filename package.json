@@ -50,6 +50,10 @@
     "node": ">=18"
   },
   "license": "BUSL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/B-GUST/bgustdown.git"
+  },
   "optionalDependencies": {
     "bgustdown-linux-x64-gnu": "0.2.2",
     "bgustdown-linux-x64-musl": "0.2.2"
