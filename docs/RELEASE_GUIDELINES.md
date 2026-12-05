@@ -85,11 +85,11 @@ El release para **Linux x64 (`gnu` y `musl`)** lo ejecuta `.github/workflows/rel
 *   `NPM_TOKEN`: token de publicación de npm.
 
 **Flujo del pipeline:**
-1.  La matriz compila el binding y el worker para `linux-x64-gnu` y `linux-x64-musl` en `ubuntu-latest` (con smoke test nativo para glibc y en contenedor `node:22-alpine` para musl) y sube `bgustdown.<platform>.node` + `bgustdown-worker-*` como artefactos.
-2.  El trabajo de publicación descarga los artefactos, ejecuta `napi create-npm-dir`, `napi artifacts` y `scripts/prepare_npm_packages.mjs`. Este último copia el worker correcto a cada paquete opcional (`npm/<platform>/`), añade el archivo a su `files` y deja una copia de `linux-x64-gnu` en la raíz para las pruebas de smoke/MCP.
+1.  La matriz compila el binding y el worker para `linux-x64-gnu` en `ubuntu-latest` y para `linux-x64-musl` de forma nativa dentro de `rust:1-alpine` (con smoke test en ambos entornos), y sube `bgustdown.<platform>.node` + `bgustdown-worker-*` como artefactos.
+2.  El trabajo de publicación descarga los artefactos, ejecuta `napi create-npm-dir`, `napi artifacts` y `scripts/prepare_npm_packages.mjs`. Este último copia el worker correcto a cada paquete opcional (`npm/<platform>/`), restaura `chmod 0755`, asegura `repository` y `files` en sus manifiestos, y deja una copia de `linux-x64-gnu` en la raíz para las pruebas de smoke/MCP.
 3.  Se ejecutan `npm --prefix mcp test` y el gate `BGUSTDOWN_SKIP_BUILD=1 BGUSTDOWN_REQUIRE_SIGNATURE=1 scripts/verify_release.sh`, que verifica, firma los binarios de `linux-x64-gnu` y `linux-x64-musl` y exige `SHA256SUMS.sig`.
-4.  `npm publish --provenance --access public` publica los paquetes de plataforma (vía `prepublishOnly` → `napi prepublish`) y el paquete core.
-5.  `softprops/action-gh-release` publica `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` como assets del release.
+4.  `npm publish --provenance --access public` (con `NPM_CONFIG_PROVENANCE=true`) publica los paquetes de plataforma (vía `prepublishOnly` → `napi prepublish`) y el paquete core `bgustdown`; a continuación el workflow publica también `bgustdown-mcp` con `--provenance` si su versión aún no existe en npm.
+5.  `softprops/action-gh-release` publica `SHA256SUMS`, `SHA256SUMS.sig` y `allowed_signers` como assets del GitHub Release.
 
 Para un release local de una sola plataforma:
 ```bash

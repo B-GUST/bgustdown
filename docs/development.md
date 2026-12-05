@@ -18,27 +18,27 @@ Asegúrate de contar con las siguientes herramientas en tu sistema operativo:
 
 El proyecto cuenta con una suite completa de pruebas para garantizar que los parsers y algoritmos de segmentación semántica funcionen de forma estable.
 
-### Pruebas en Rust (Crate Principal)
-Para ejecutar todas las pruebas unitarias y de integración del motor en Rust:
+### Pruebas en Rust (Crate Principal y Worker)
+Para ejecutar todas las pruebas unitarias del motor y del sandbox worker:
 ```bash
-# Ejecutar todas las pruebas en modo depuración
-cargo test
+# Ejecutar todas las pruebas (lib + bgustdown-worker)
+cargo test --all-targets
 
-# Ejecutar una prueba específica por su nombre
-cargo test test_excel_conversion
+# Ejecutar pruebas filtradas por módulo
+cargo test spreadsheet_guard
 ```
 
-### Pruebas de Integración en Node.js
-Si has realizado cambios en los bindings de JS, puedes ejecutar los scripts de prueba nativos:
+### Pruebas de Integración en Node.js y MCP
+Después de compilar los bindings y el worker (`npm run build:debug` o `npm run build`), ejecuta smoke tests y pruebas de sandbox del MCP:
 ```bash
-npm run test
+npm test
 ```
 
 ---
 
-## 🏎️ 3. Lints y Estilo de Código
+## 🏎️ 3. Lints, Seguridad y Estilo de Código
 
-Es obligatorio validar el estilo de código antes de proponer cualquier cambio al repositorio principal para garantizar consistencia estructural:
+Es obligatorio validar formato, lints y auditoría de dependencias antes de proponer cambios:
 
 ```bash
 # 1. Comprobar formateo de código
@@ -47,19 +47,23 @@ cargo fmt --all -- --check
 # 2. Corregir automáticamente formateo inadecuado
 cargo fmt --all
 
-# 3. Validar con el linter de Rust
-cargo clippy --all-targets --all-features -- -D warnings
+# 3. Validar con el linter de Rust (cero advertencias)
+cargo clippy --all-targets -- -D warnings
+
+# 4. Auditar dependencias Rust y npm
+cargo audit
+npm audit
+npm --prefix mcp audit --omit=dev
 ```
 
 ---
 
-## 📊 4. Benchmarking y Rendimiento
+## 🔒 4. Gate de Verificación de Release
 
-El motor incluye configuraciones para medir los tiempos de procesamiento en milisegundos para grandes volúmenes de documentos:
+Antes de publicar o etiquetar una versión, ejecuta el gate local que valida compilación, smoke tests, checksums, empaquetado limpio (`npm pack` / `cargo package`) y firma SSH:
 
 ```bash
-# Ejecutar benchmarks en modo release
-cargo bench
+export BGUSTDOWN_SIGNING_KEY=~/.ssh/bgustdown-release
+export BGUSTDOWN_REQUIRE_SIGNATURE=1
+npm run verify
 ```
-
-Esto compilará el código con optimizaciones máximas y ejecutará análisis estadísticos de rendimiento en la conversión de estructuras tabulares, PDFs y DOCX.

@@ -1,6 +1,6 @@
 # Guía de Contribución (`CONTRIBUTING.md`)
 
-¡Gracias por tu interés en contribuir a **bgustdown**! Este es un proyecto de código abierto industrial y damos la bienvenida a desarrolladores, investigadores de NLP e ingenieros de datos para mejorar el motor.
+¡Gracias por tu interés en contribuir a **bgustdown**! Este proyecto se distribuye bajo licencia **Business Source License 1.1 (`BUSL-1.1`, source-available)** y damos la bienvenida a desarrolladores, investigadores de NLP e ingenieros de datos para mejorar el motor.
 
 Para asegurar un desarrollo coordinado, estable y limpio, solicitamos a todos los colaboradores seguir las siguientes pautas al proponer cambios a través de **Pull Requests (PR)** en GitHub.
 
@@ -21,9 +21,10 @@ git checkout -b fix/resolve-some-bug
 ### Paso 2: Desarrollar e integrar pruebas locales
 Asegúrate de que tus modificaciones compilen y pasen la suite de validación integrada antes de hacer cualquier commit.
 ```bash
-cargo fmt --all      # Formatear el código bajo el estándar Rustfmt
-cargo clippy         # Ejecutar el linter para detectar antipatrones
-cargo test           # Ejecutar todas las pruebas unitarias y de integración
+cargo fmt --all -- --check              # Verificar formateo Rustfmt
+cargo clippy --all-targets -- -D warnings  # Linter sin advertencias
+cargo test --all-targets                # Pruebas unitarias (lib + worker)
+npm test                                # Smoke tests y sandbox MCP
 ```
 
 ### Paso 3: Mantener la rama sincronizada
@@ -49,11 +50,11 @@ Cada mensaje de commit debe tener el siguiente formato:
 ```
 
 ### Tipos Permitidos:
-* **`feat`**: Nueva funcionalidad (ej: `feat(ocr): add support for handwritten text extraction`).
+* **`feat`**: Nueva funcionalidad (ej: `feat(pdf): improve heading detection thresholds`).
 * **`fix`**: Corrección de un error (ej: `fix(excel): resolve out-of-bounds in cell parsing`).
-* **`docs`**: Cambios en la documentación (ej: `docs: update install guide for macOS ARM`).
+* **`docs`**: Cambios en la documentación (ej: `docs: update install guide for Linux musl`).
 * **`style`**: Cambios cosméticos que no afectan la lógica (espacios, formateo, punto y coma).
-* **`refactor`**: Reestructuración de código que no corrige un bug ni añade una función (ej: `refactor(arrow): reuse arrow buffers in csv parser`).
+* **`refactor`**: Reestructuración de código que no corrige un bug ni añade una función (ej: `refactor(sandbox): simplify worker timeout loop`).
 * **`test`**: Añadir o corregir pruebas existentes (ej: `test(docx): add integration tests for tables`).
 * **`chore`**: Tareas de mantenimiento, actualización de dependencias o configuraciones del build system.
 

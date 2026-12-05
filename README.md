@@ -84,7 +84,7 @@ El proyecto ha consolidado su arquitectura monorrama en `main`, centralizando el
 *   Ver detalles de publicación en: [docs/npm/README.md](./docs/npm/README.md).
 
 ### 3. Canal MCP Server 🤖
-*   Expone las herramientas `convert_file`, `prepare_nlp_data`, `preprocess_image` y `ocr_image` (transcripción PP-OCRv5 vía `bgustreadimg`) sobre el Model Context Protocol en **stdio local**.
+*   Expone las herramientas `convert_file`, `prepare_nlp_data`, `export_dataset_jsonl`, `preprocess_image` y `ocr_image` (transcripción PP-OCRv5 vía `bgustreadimg`) sobre el Model Context Protocol en **stdio local**, confinadas a `BGUSTDOWN_ROOT`.
 *   **Instalación:** `npm install -g bgustdown-mcp`
 *   Ver detalles en: [mcp/README.md](./mcp/README.md).
 

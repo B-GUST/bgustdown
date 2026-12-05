@@ -59,7 +59,7 @@ npx bgustdown prepare ./legal-text.docx
 
 ## MCP Server
 
-Expose the engine tools (`convert_file`, `prepare_nlp_data`, `preprocess_image`) to AI agents via the Model Context Protocol:
+Expose the engine tools (`convert_file`, `prepare_nlp_data`, `export_dataset_jsonl`, `preprocess_image`, `ocr_image`) to AI agents via the Model Context Protocol (confined to `BGUSTDOWN_ROOT`):
 
 ```bash
 npm install -g bgustdown-mcp
